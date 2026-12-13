@@ -279,19 +279,36 @@ function checkInStamp(by) {
   return safeCell(`${date} by ${by || 'an organizer'}`);
 }
 
-// Marks one registration as checked in. The row number comes from the page, so
-// the row is re-read and must still be the same person (same series, timestamp
-// and name) before anything is written, in case the sheet was edited meanwhile.
-export async function checkInRegistration(env, { row, seriesKey, timestampSerial, name, by }) {
-  if (!Number.isInteger(row) || row < 2) return { ok: false, reason: 'missing' };
+// Re-reads one Registrations row (A–N) and returns it only if it's still the
+// same person in the same series; null if the row is missing or has changed.
+async function readSameRow(env, { row, seriesKey, timestampSerial, name }) {
+  if (!Number.isInteger(row) || row < 2) return null;
   const [rows] = await batchGet(env, CLASSES_SHEET_ID, [`Registrations!A${row}:N${row}`]);
   const current = rows[0] || [];
   const sameSeries = typeof current[1] === 'number' && seriesKeyOf(current[1]) === seriesKey;
   const samePerson = current[0] === timestampSerial && String(current[7] ?? '').trim() === name;
-  if (!sameSeries || !samePerson) return { ok: false, reason: 'changed' };
+  return sameSeries && samePerson ? current : null;
+}
+
+// Marks one registration as checked in. The row number comes from the page, so
+// the row is re-read and must still be the same person (same series, timestamp
+// and name) before anything is written, in case the sheet was edited meanwhile.
+export async function checkInRegistration(env, { row, seriesKey, timestampSerial, name, by }) {
+  const current = await readSameRow(env, { row, seriesKey, timestampSerial, name });
+  if (!current) return { ok: false, reason: 'changed' };
   if (current[11] !== 'Paid') return { ok: false, reason: 'not-paid' };
   if (String(current[13] ?? '').trim()) return { ok: true, already: true };
   await updateRange(env, CLASSES_SHEET_ID, `Registrations!N${row}`, [[checkInStamp(by)]]);
+  return { ok: true };
+}
+
+// Clears a check-in made by mistake. Same safety check as checking in: the row
+// must still be the same person before anything is written.
+export async function undoCheckIn(env, { row, seriesKey, timestampSerial, name }) {
+  const current = await readSameRow(env, { row, seriesKey, timestampSerial, name });
+  if (!current) return { ok: false, reason: 'changed' };
+  if (!String(current[13] ?? '').trim()) return { ok: true, already: true };
+  await updateRange(env, CLASSES_SHEET_ID, `Registrations!N${row}`, [['']]);
   return { ok: true };
 }
 

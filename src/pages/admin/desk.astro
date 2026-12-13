@@ -98,6 +98,9 @@ const problems = {
 const problem = problems[params.get('problem') ?? ''];
 const added = params.get('added');
 const checked = params.get('checked');
+const checkedRow = params.get('row') ?? '';
+const checkedTs = params.get('ts') ?? '';
+const unchecked = params.get('unchecked');
 ---
 <Layout title="Door desk | NYC Balboa" app="desk">
   <div class="desk">
@@ -117,7 +120,22 @@ const checked = params.get('checked');
         </section>
 
         {added && <p class="message message--ok" role="status">Added and checked in {added}.</p>}
-        {checked && <p class="message message--ok" role="status">Checked in {checked}.</p>}
+        {checked && (
+          <div class="message message--ok message--undo" role="status">
+            <span>Checked in {checked}.</span>
+            {checkedRow && (
+              <form method="post" action="/api/admin/checkin">
+                <input type="hidden" name="series" value={series.key} />
+                <input type="hidden" name="row" value={checkedRow} />
+                <input type="hidden" name="ts" value={checkedTs} />
+                <input type="hidden" name="name" value={checked} />
+                <input type="hidden" name="undo" value="1" />
+                <button class="text-button" type="submit">Undo</button>
+              </form>
+            )}
+          </div>
+        )}
+        {unchecked && <p class="message message--ok" role="status">Undid the check-in for {unchecked}.</p>}
         {problem && <p class="message message--problem" role="alert">{problem}</p>}
 
         <label class="search">
@@ -138,7 +156,17 @@ const checked = params.get('checked');
                 <span class="person__meta">{p.how}</span>
               </div>
               {p.checkedIn ? (
-                <span class="person__done">✓ Checked in<br /><small>{p.checkedIn}</small></span>
+                <div class="person__done">
+                  ✓ Checked in<br /><small>{p.checkedIn}</small>
+                  <form method="post" action="/api/admin/checkin" data-undo-form>
+                    <input type="hidden" name="series" value={series.key} />
+                    <input type="hidden" name="row" value={p.rowNumber} />
+                    <input type="hidden" name="ts" value={String(p.timestampSerial ?? '')} />
+                    <input type="hidden" name="name" value={p.name} />
+                    <input type="hidden" name="undo" value="1" />
+                    <button class="text-button text-button--quiet" type="button" data-undo-open data-name={p.name || '(no name)'} data-stamp={p.checkedIn}>Undo</button>
+                  </form>
+                </div>
               ) : (
                 <form method="post" action="/api/admin/checkin">
                   <input type="hidden" name="series" value={series.key} />
@@ -222,9 +250,36 @@ const checked = params.get('checked');
       </>
     )}
   </div>
+  <dialog class="undo-dialog" data-undo-dialog aria-labelledby="undo-title">
+    <h2 id="undo-title">Undo check-in for <span data-undo-name></span>?</h2>
+    <p>They’ll show as not checked in, and “<span data-undo-stamp></span>” is cleared from the sheet.</p>
+    <div class="undo-dialog__buttons">
+      <button class="button button--small button--plain" type="button" data-undo-cancel autofocus>Keep checked in</button>
+      <button class="button button--small" type="button" data-undo-confirm>Undo check-in</button>
+    </div>
+  </dialog>
 </Layout>
 
 <script>
+  // Undoing a check-in from the list asks first, so a stray tap can't do it.
+  // (Right after a check-in, the "Checked in …" message has a one-tap Undo instead.)
+  const undoDialog = document.querySelector<HTMLDialogElement>('[data-undo-dialog]');
+  let undoForm: HTMLFormElement | null = null;
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-undo-open]')) {
+    button.addEventListener('click', () => {
+      if (!undoDialog) return;
+      undoForm = button.closest('form');
+      undoDialog.querySelector('[data-undo-name]')!.textContent = button.dataset.name ?? '';
+      undoDialog.querySelector('[data-undo-stamp]')!.textContent = button.dataset.stamp ?? '';
+      undoDialog.showModal();
+    });
+  }
+  undoDialog?.querySelector('[data-undo-cancel]')?.addEventListener('click', () => undoDialog.close());
+  undoDialog?.querySelector<HTMLButtonElement>('[data-undo-confirm]')?.addEventListener('click', (event) => {
+    (event.currentTarget as HTMLButtonElement).disabled = true;
+    undoForm?.submit();
+  });
+
   // Filter the list as you type; if nobody matches, offer the walk-in form with the name filled in.
   const search = document.querySelector<HTMLInputElement>('[data-desk-search]');
   const items = [...document.querySelectorAll<HTMLElement>('[data-desk-list] > li')];
@@ -434,6 +489,77 @@ const checked = params.get('checked');
     font-weight: 400;
   }
 
+  .person__done form {
+    margin-top: 0.15rem;
+  }
+
+  .text-button {
+    padding: 0.35rem 0;
+    color: var(--burgundy);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .text-button--quiet {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+
+  .message--undo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .message--undo form {
+    margin: 0;
+  }
+
+  .undo-dialog {
+    max-width: min(24rem, calc(100vw - 2rem));
+    padding: 1.3rem 1.3rem 1.1rem;
+    color: var(--ink);
+    background: var(--paper-light);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--burgundy);
+    border-radius: 0.4rem;
+  }
+
+  .undo-dialog::backdrop {
+    background: rgba(30, 20, 15, 0.45);
+  }
+
+  .undo-dialog h2 {
+    margin: 0 0 0.6rem;
+    padding: 0;
+    border: 0;
+    font-size: 1.25rem;
+  }
+
+  .undo-dialog h2::before {
+    display: none;
+  }
+
+  .undo-dialog p {
+    margin: 0 0 1rem;
+    color: #4d4540;
+    font-size: 0.95rem;
+  }
+
+  .undo-dialog__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.6rem;
+  }
+
   .button {
     width: 100%;
     padding: 0.85rem 1.4rem;
@@ -454,6 +580,16 @@ const checked = params.get('checked');
     width: auto;
     padding: 0.6rem 1rem;
     white-space: nowrap;
+  }
+
+  .button--plain {
+    color: var(--burgundy);
+    background: transparent;
+    border: 1px solid var(--burgundy);
+  }
+
+  .button--plain:hover {
+    color: var(--paper-light);
   }
 
   .empty {
