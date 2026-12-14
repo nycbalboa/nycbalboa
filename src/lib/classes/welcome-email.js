@@ -12,7 +12,7 @@ import { formatDate, loadClasses, timeRange } from './model.js';
 const FROM = `NYC Balboa <${CONTACT_EMAIL}>`;
 const SITE = 'https://nycbalboa.com';
 
-const escapeHtml = (value) =>
+export const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // "Jan 6, 13, 20, 27, Feb 3, 10": the month only where it changes.
@@ -101,7 +101,7 @@ ${body}
 
 // Sends through Resend. The payment ID (or row) makes a retry within 24 hours
 // a no-op, so the webhook and the thanks page can't send it twice.
-export async function sendEmail(env, { to, subject, text, html, idempotencyKey }) {
+export async function sendEmail(env, { to, subject, text, html, idempotencyKey, replyTo = CONTACT_EMAIL }) {
   if (!env.RESEND_API_KEY) return { sent: false, reason: 'not set up' };
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -110,7 +110,7 @@ export async function sendEmail(env, { to, subject, text, html, idempotencyKey }
       'Content-Type': 'application/json',
       ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey.slice(0, 256) } : {}),
     },
-    body: JSON.stringify({ from: FROM, to: [to], reply_to: CONTACT_EMAIL, subject, text, html }),
+    body: JSON.stringify({ from: FROM, to: [to], reply_to: replyTo, subject, text, html }),
   });
   const data = await response.json().catch(() => ({}));
   // The same email is already being sent by the other path: not a failure.
@@ -119,13 +119,13 @@ export async function sendEmail(env, { to, subject, text, html, idempotencyKey }
   return { sent: true, id: data.id };
 }
 
-function stamp(date = new Date()) {
+export function stamp(date = new Date()) {
   return new Intl.DateTimeFormat('en-US', {
     timeZone: TIME_ZONE, month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
   }).format(date).replace(',', '');
 }
 
-const VALID_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const VALID_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Sends the welcome email for one registration and notes the result in column
 // U of its rows. Never throws: a failed email must not fail a registration.

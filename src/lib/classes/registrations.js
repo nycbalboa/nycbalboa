@@ -134,6 +134,10 @@ export async function recordStripeRegistration(env, session) {
     seriesKeys: keys,
     rows: rows.filter(Boolean),
     online: true,
+    amount: total,
+    pricing: meta.pricing === 'door' ? 'Door' : 'Advance',
+    mode: session.livemode ? 'live' : 'test',
+    paymentId,
     idempotencyKey: `welcome-${paymentId}`,
     announcements: meta.announcements === 'yes',
   };
