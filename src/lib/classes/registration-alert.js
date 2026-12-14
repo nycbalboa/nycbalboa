@@ -1,4 +1,4 @@
-// A short "New registration" email to REGISTRATION_ALERT_EMAIL (info@) for each
+// A short "New registration" email to REGISTRATION_ALERT_EMAIL (hello@) for each
 // paid online registration, with who signed up and how full the series is now,
 // so organizers don't have to keep checking the roster. Sent through Resend like
 // the welcome email; replying goes straight to the student. Without the
