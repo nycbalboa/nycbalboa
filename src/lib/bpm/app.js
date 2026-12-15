@@ -1,0 +1,482 @@
+import { categories, presets } from '../../data/bpm-playlists.js';
+import { pickSongs, orderSongs, formatDuration } from './build.js';
+import * as spotify from './spotify.js';
+
+const $ = (sel) => document.querySelector(sel);
+const store = {
+  get(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v == null ? fallback : JSON.parse(v);
+    } catch {
+      return fallback;
+    }
+  },
+  set(key, value) {
+    localStorage.setItem(key, JSON.stringify(value));
+  },
+};
+
+// Settings moved over from the page's old home (shawnhershey.com/bpm), which sends
+// them in the #move= part of the address (never sent to any server).
+(function takeMovedSettings() {
+  if (!location.hash.startsWith('#move=')) return;
+  try {
+    const b64 = location.hash.slice(6).replace(/-/g, '+').replace(/_/g, '/');
+    const data = JSON.parse(decodeURIComponent(escape(atob(b64))));
+    if (data.clientId && !localStorage.getItem('bpm.clientId')) localStorage.setItem('bpm.clientId', data.clientId);
+    const mine = store.get('bpm.saved', []);
+    for (const s of data.saved || []) if (!mine.some((m) => m.cat === s.cat && m.name === s.name)) mine.push(s);
+    store.set('bpm.saved', mine);
+    store.set('bpm.overrides', { ...(data.overrides || {}), ...store.get('bpm.overrides', {}) });
+    if (data.history && !localStorage.getItem('bpm.history')) store.set('bpm.history', data.history);
+    if (data.last && !localStorage.getItem('bpm.last')) store.set('bpm.last', data.last);
+  } catch {
+    // A garbled address just means nothing is moved.
+  }
+  history.replaceState(null, '', location.pathname + location.search);
+})();
+
+const demo = new URLSearchParams(location.search).has('demo');
+const LIB = demo ? 'bpm.demoLibrary' : 'bpm.library';
+
+let library = store.get(LIB, null); // { updated, songs: [{ uri, name, artists, durationMs, bpm, cat }] }
+let overrides = store.get('bpm.overrides', {}); // uri -> exact bpm
+let result = null; // { songs, rows, cat }
+
+// ---------- helpers ----------
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+function status(el, msg, kind = '') {
+  el.textContent = msg;
+  el.className = `status ${kind}`;
+}
+const bpmOf = (song) => overrides[song.uri] ?? song.bpm;
+function songsIn(cat) {
+  return (library?.songs || []).filter((s) => s.cat === cat).map((s) => ({ ...s, bpm: bpmOf(s) }));
+}
+
+// ---------- setup / sign-in ----------
+function renderSetup() {
+  $('#redirect-uri').textContent = spotify.redirectUri();
+  $('#client-id').value = spotify.getClientId();
+  const hasId = !!spotify.getClientId();
+  const signedIn = spotify.isSignedIn();
+  $('#setup').hidden = demo || (hasId && signedIn);
+  $('#account').hidden = demo || !signedIn;
+  $('#demo-note').hidden = !demo;
+  $('#connect').disabled = !hasId;
+}
+
+$('#save-client-id').addEventListener('click', () => {
+  spotify.setClientId($('#client-id').value);
+  renderSetup();
+});
+$('#connect').addEventListener('click', () => spotify.signIn());
+$('#sign-out').addEventListener('click', () => {
+  spotify.signOut();
+  renderSetup();
+});
+$('#copy-redirect').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(spotify.redirectUri());
+  $('#copy-redirect').textContent = 'Copied';
+});
+
+// ---------- library ----------
+function renderLibrary() {
+  const el = $('#library-summary');
+  if (!library?.songs?.length) {
+    el.innerHTML = demo
+      ? 'No sample songs yet.'
+      : 'No songs yet. Press <b>Update from Spotify</b> to read your BPM playlists.';
+  } else {
+    const counts = categories
+      .map((c) => `${c.name}: <b>${library.songs.filter((s) => s.cat === c.key).length}</b>`)
+      .join(' · ');
+    const when = new Date(library.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    el.innerHTML = `${counts}<br><span class="muted">Updated ${esc(when)}</span>`;
+  }
+  $('#build').disabled = !library?.songs?.length;
+  updateRowInfo();
+}
+
+$('#update-library').addEventListener('click', async () => {
+  const st = $('#library-status');
+  if (demo) {
+    library = makeDemoLibrary();
+    store.set(LIB, library);
+    renderLibrary();
+    return;
+  }
+  if (!spotify.isSignedIn()) return status(st, 'Connect to Spotify first.', 'error');
+  const btn = $('#update-library');
+  btn.disabled = true;
+  const songs = [];
+  const problems = [];
+  const all = categories.flatMap((c) => c.playlists.map((p) => ({ ...p, cat: c.key, catName: c.name })));
+  try {
+    for (const [i, p] of all.entries()) {
+      status(st, `Reading ${p.catName} ${p.bpm} (${i + 1} of ${all.length})…`);
+      try {
+        const tracks = await spotify.playlistTracks(p.id);
+        for (const t of tracks) {
+          // A song in two playlists of the same style keeps the first BPM.
+          if (!songs.some((s) => s.uri === t.uri && s.cat === p.cat)) songs.push({ ...t, bpm: p.bpm, cat: p.cat });
+        }
+      } catch (e) {
+        problems.push(`${p.catName} ${p.bpm}: ${e.message}`);
+      }
+    }
+    library = { updated: Date.now(), songs };
+    store.set(LIB, library);
+    renderLibrary();
+    status(
+      st,
+      problems.length ? `Done, but ${problems.length} playlist(s) couldn't be read:\n${problems.join('\n')}` : `Done: ${songs.length} songs.`,
+      problems.length ? 'error' : 'ok',
+    );
+  } catch (e) {
+    status(st, e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('#export-library').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ library, overrides, saved }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'bpm-library.json';
+  a.click();
+});
+$('#import-library').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data.library?.songs) throw new Error('That file is not a BPM library.');
+    library = data.library;
+    overrides = { ...data.overrides, ...overrides };
+    store.set(LIB, library);
+    store.set('bpm.overrides', overrides);
+    for (const s of data.saved || []) {
+      if (!saved.some((m) => m.cat === s.cat && m.name === s.name)) saved.push(s);
+    }
+    store.set('bpm.saved', saved);
+    fillPresets($('#preset').value);
+    renderLibrary();
+    status($('#library-status'), `Loaded ${library.songs.length} songs.`, 'ok');
+  } catch (err) {
+    status($('#library-status'), err.message, 'error');
+  }
+});
+
+// ---------- builder ----------
+const catSelect = $('#cat');
+categories.forEach((c) => catSelect.add(new Option(c.name, c.key)));
+
+// Saved settings: [{ name, cat, minutes, order, rows }], kept in this browser
+// (and in "Save to a file"). The dropdown lists them first, then the built-in presets.
+let saved = store.get('bpm.saved', []);
+
+function fillPresets(selectKey) {
+  const sel = $('#preset');
+  sel.innerHTML = '';
+  const mine = saved.map((p, i) => ({ p, i })).filter(({ p }) => p.cat === catSelect.value);
+  if (mine.length) {
+    const g = document.createElement('optgroup');
+    g.label = 'My settings';
+    mine.forEach(({ p, i }) => g.appendChild(new Option(p.name, `s${i}`)));
+    sel.appendChild(g);
+  }
+  const g = document.createElement('optgroup');
+  g.label = 'Built-in';
+  (presets[catSelect.value] || []).forEach((p, i) => g.appendChild(new Option(p.name, `p${i}`)));
+  sel.appendChild(g);
+  if (selectKey && [...sel.options].some((o) => o.value === selectKey)) sel.value = selectKey;
+  applyPreset();
+}
+function currentPreset() {
+  const v = $('#preset').value || '';
+  const i = Number(v.slice(1));
+  return v[0] === 's' ? saved[i] : (presets[catSelect.value] || [])[i];
+}
+function applyPreset() {
+  const p = currentPreset();
+  $('#delete-settings').hidden = ($('#preset').value || '')[0] !== 's';
+  if (!p) return;
+  $('#order').value = p.order;
+  if (p.minutes) $('#minutes').value = p.minutes;
+  renderRows(p.rows.map((r) => ({ ...r })));
+}
+function currentSettings() {
+  return {
+    cat: catSelect.value,
+    minutes: Number($('#minutes').value) || 60,
+    order: $('#order').value,
+    rows: readRows(),
+  };
+}
+
+$('#save-settings').addEventListener('click', () => {
+  const p = currentPreset();
+  const isSaved = ($('#preset').value || '')[0] === 's';
+  const name = prompt('Name these settings (same name replaces the old one):', isSaved ? p.name : '');
+  if (!name?.trim()) return;
+  const entry = { name: name.trim(), ...currentSettings() };
+  const at = saved.findIndex((s) => s.cat === entry.cat && s.name === entry.name);
+  if (at >= 0) saved[at] = entry;
+  else saved.push(entry);
+  store.set('bpm.saved', saved);
+  fillPresets(`s${at >= 0 ? at : saved.length - 1}`);
+  status($('#settings-status'), `Saved "${entry.name}".`, 'ok');
+});
+$('#delete-settings').addEventListener('click', () => {
+  const p = currentPreset();
+  if (!p || !confirm(`Delete "${p.name}"?`)) return;
+  saved.splice(Number($('#preset').value.slice(1)), 1);
+  store.set('bpm.saved', saved);
+  fillPresets();
+  status($('#settings-status'), `Deleted "${p.name}".`, 'ok');
+});
+
+function renderRows(rows) {
+  const box = $('#rows');
+  box.innerHTML = '';
+  rows.forEach((r) => box.appendChild(rowEl(r)));
+  updateRowInfo();
+}
+function rowEl(r) {
+  const div = document.createElement('div');
+  div.className = 'row';
+  div.innerHTML = `
+    <input type="number" class="min" inputmode="numeric" step="10" value="${r.min}" aria-label="Lowest BPM">
+    <span>–</span>
+    <input type="number" class="max" inputmode="numeric" step="10" value="${r.max}" aria-label="Highest BPM">
+    <span class="unit">BPM</span>
+    <input type="number" class="weight" inputmode="numeric" step="1" min="0" value="${r.weight}" aria-label="Weight">
+    <span class="share"></span>
+    <button type="button" class="remove link" aria-label="Remove this range">✕</button>
+    <span class="avail muted"></span>`;
+  div.querySelector('.remove').addEventListener('click', () => {
+    div.remove();
+    updateRowInfo();
+  });
+  div.addEventListener('input', updateRowInfo);
+  return div;
+}
+function readRows() {
+  return [...document.querySelectorAll('#rows .row')].map((d) => ({
+    min: Number(d.querySelector('.min').value) || 0,
+    max: Number(d.querySelector('.max').value) || 0,
+    weight: Math.max(0, Number(d.querySelector('.weight').value) || 0),
+  }));
+}
+// Each range's share of the session, worked out from the weights.
+function shares(rows) {
+  const total = rows.reduce((t, r) => t + r.weight, 0);
+  return rows.map((r) => (total ? (r.weight / total) * 100 : 0));
+}
+// Shows each range's share, its minutes in the session, and how much music it has.
+function updateRowInfo() {
+  const songs = songsIn(catSelect.value);
+  const rows = readRows();
+  const pcts = shares(rows);
+  const minutes = Number($('#minutes').value) || 0;
+  document.querySelectorAll('#rows .row').forEach((d, i) => {
+    const r = rows[i];
+    d.querySelector('.share').textContent = `${Math.round(pcts[i])}%`;
+    const fit = songs.filter((s) => s.bpm >= r.min && s.bpm <= r.max);
+    const have = Math.round(fit.reduce((t, s) => t + s.durationMs, 0) / 60000);
+    const parts = [`about ${Math.round((pcts[i] / 100) * minutes)} min`];
+    if (library?.songs?.length) parts.push(`${fit.length} songs (${have} min) to choose from`);
+    d.querySelector('.avail').textContent = parts.join(' · ');
+  });
+}
+
+catSelect.addEventListener('change', fillPresets);
+$('#preset').addEventListener('change', applyPreset);
+$('#add-row').addEventListener('click', () => {
+  const rows = readRows();
+  const last = rows[rows.length - 1];
+  $('#rows').appendChild(rowEl(last ? { min: last.max + 10, max: last.max + 30, weight: 1 } : { min: 180, max: 220, weight: 1 }));
+  updateRowInfo();
+});
+
+$('#build').addEventListener('click', build);
+function build() {
+  const cat = catSelect.value;
+  const rows = readRows().filter((r) => r.weight > 0);
+  const minutes = Number($('#minutes').value) || 60;
+  const avoid = new Set();
+  const skipN = $('#skip-recent').checked ? Number($('#skip-count').value) || 0 : 0;
+  if (skipN) store.get('bpm.history', []).slice(-skipN).forEach((h) => h.forEach((u) => avoid.add(u)));
+  const { songs, shortRows } = pickSongs(songsIn(cat), rows, minutes, { avoid });
+  result = { cat, rows, songs: orderSongs(songs, $('#order').value) };
+  store.set('bpm.last', { ...currentSettings(), preset: $('#preset').value });
+  const short = shortRows.map((i) => `${rows[i].min}–${rows[i].max}`);
+  status(
+    $('#build-status'),
+    short.length ? `Not enough songs at ${short.join(', ')} BPM to fill their share, so the session is shorter.` : '',
+    short.length ? 'error' : '',
+  );
+  const d = new Date();
+  $('#playlist-name').value = `${categories.find((c) => c.key === cat).name.split(' ')[0]} practice ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+  renderResult();
+}
+
+function renderResult() {
+  const box = $('#result');
+  box.hidden = !result;
+  if (!result) return;
+  const { songs } = result;
+  const total = songs.reduce((t, s) => t + s.durationMs, 0);
+  $('#result-summary').textContent = `${songs.length} songs · ${formatDuration(total)}`;
+  drawChart(songs);
+  $('#song-list').innerHTML = songs
+    .map(
+      (s, i) => `<li>
+        <button type="button" class="bpm" data-i="${i}" title="Set exact BPM">${s.bpm}</button>
+        <span class="title"><b>${esc(s.name)}</b><br><span class="muted">${esc(s.artists)} · ${formatDuration(s.durationMs)}</span></span>
+        <span class="actions">
+          <button type="button" class="link swap" data-i="${i}" title="Swap for another song at this tempo">Swap</button>
+          <button type="button" class="link drop" data-i="${i}" aria-label="Remove">✕</button>
+        </span>
+      </li>`,
+    )
+    .join('');
+  $('#save-status').textContent = '';
+}
+
+// Small bar chart: one bar per song, in play order, height = BPM.
+function drawChart(songs) {
+  const svg = $('#chart');
+  if (!songs.length) return (svg.innerHTML = '');
+  const W = 600;
+  const H = 120;
+  const max = Math.max(...songs.map((s) => s.bpm), 100);
+  const lo = Math.max(0, Math.min(...songs.map((s) => s.bpm)) - 30);
+  const bw = W / songs.length;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const bars = songs
+    .map((s, i) => {
+      const h = ((s.bpm - lo) / (max - lo)) * H;
+      return `<rect x="${i * bw + 1}" y="${H - h}" width="${Math.max(bw - 2, 1)}" height="${h}" rx="1"><title>${s.bpm} BPM · ${esc(s.name)}</title></rect>`;
+    })
+    .join('');
+  svg.innerHTML = bars;
+  $('#chart-range').textContent = `Tempo of each song in play order (${Math.min(...songs.map((s) => s.bpm))}–${max} BPM)`;
+}
+
+$('#song-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn || !result) return;
+  const i = Number(btn.dataset.i);
+  const song = result.songs[i];
+  if (btn.classList.contains('drop')) {
+    result.songs.splice(i, 1);
+  } else if (btn.classList.contains('swap')) {
+    const row = result.rows[song.row];
+    const inUse = new Set(result.songs.map((s) => s.uri));
+    const options = songsIn(result.cat).filter((s) => s.bpm >= row.min && s.bpm <= row.max && !inUse.has(s.uri));
+    if (!options.length) return alert('No other songs in that tempo range.');
+    result.songs[i] = { ...options[Math.floor(Math.random() * options.length)], row: song.row };
+  } else if (btn.classList.contains('bpm')) {
+    const v = prompt(`Exact BPM for "${song.name}"?\n(Saved for next time. Leave blank to go back to the playlist's ${library.songs.find((s) => s.uri === song.uri)?.bpm}.)`, song.bpm);
+    if (v === null) return;
+    if (v.trim() === '') delete overrides[song.uri];
+    else if (Number(v) > 0) overrides[song.uri] = Math.round(Number(v));
+    store.set('bpm.overrides', overrides);
+    song.bpm = bpmOf(song);
+    updateRowInfo();
+  }
+  renderResult();
+});
+
+const PRACTICE_MARKER = '[bpm-practice]';
+$('#new-playlist').addEventListener('change', () => {
+  $('#save').textContent = $('#new-playlist').checked ? 'Save as a new playlist' : 'Put in my practice playlist';
+});
+$('#save').addEventListener('click', async () => {
+  const st = $('#save-status');
+  if (!result?.songs.length) return;
+  if (demo) return status(st, 'Sample mode: connect Spotify (open this page without ?demo) to save real playlists.', 'error');
+  const btn = $('#save');
+  btn.disabled = true;
+  status(st, 'Saving to Spotify…');
+  try {
+    const pcts = shares(result.rows);
+    const rows = result.rows.map((r, i) => `${r.min}-${r.max} ${Math.round(pcts[i])}%`).join(', ');
+    const name = $('#playlist-name').value || 'Practice';
+    const uris = result.songs.map((s) => s.uri);
+    let url;
+    if ($('#new-playlist').checked) {
+      // A keeper: its own playlist, never reused.
+      ({ url } = await spotify.createPlaylist(name, `Made with nycbalboa.com/bpm · ${rows}`, uris));
+    } else {
+      // The practice playlist: one per Spotify account, refilled each time. The marker in
+      // its description lets any phone or computer find it again. It's looked up in the
+      // library each time, so if you remove it in Spotify, a fresh one is made.
+      const description = `Made with nycbalboa.com/bpm · ${rows} · ${PRACTICE_MARKER}`;
+      const id = await spotify.findMyPlaylist(PRACTICE_MARKER);
+      if (id) url = await spotify.replacePlaylist(id, name, description, uris);
+      if (!url) ({ url } = await spotify.createPlaylist(name, description, uris));
+    }
+    const history = store.get('bpm.history', []);
+    history.push(result.songs.map((s) => s.uri));
+    store.set('bpm.history', history.slice(-10));
+    st.className = 'status ok';
+    st.innerHTML = `${$('#new-playlist').checked ? 'Saved as a new playlist' : 'Your practice playlist now has these songs'}. <a href="${esc(url)}" target="_blank" rel="noopener">Open in Spotify</a>`;
+  } catch (e) {
+    status(st, e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---------- sample data (?demo) ----------
+function makeDemoLibrary() {
+  const words = ['Swing', 'Blues', 'Rhythm', 'Moonlight', 'Harlem', 'Stomp', 'Jump', 'Sweet', 'Hot', 'Lady', 'Shuffle', 'Boogie', 'Ballroom', 'Midnight', 'Riff'];
+  const bands = ['The Sample Orchestra', 'Demo Hot Five', 'Test Pattern Swingtet', 'Placeholder Big Band'];
+  const songs = [];
+  let n = 0;
+  for (const c of categories) {
+    for (const p of c.playlists) {
+      const count = 8 + ((p.bpm * 7) % 9);
+      for (let i = 0; i < count; i++) {
+        n++;
+        songs.push({
+          uri: `demo:${n}`,
+          name: `${words[n % words.length]} ${words[(n * 7) % words.length]} No. ${n}`,
+          artists: bands[n % bands.length],
+          durationMs: (150 + ((n * 37) % 120)) * 1000,
+          bpm: p.bpm,
+          cat: c.key,
+        });
+      }
+    }
+  }
+  return { updated: Date.now(), songs };
+}
+
+// Opens with the settings used for the last playlist built on this device.
+function restoreLast() {
+  const last = store.get('bpm.last', null);
+  if (!last || !categories.some((c) => c.key === last.cat)) return fillPresets();
+  catSelect.value = last.cat;
+  fillPresets(last.preset);
+  $('#minutes').value = last.minutes;
+  $('#order').value = last.order;
+  renderRows(last.rows);
+}
+
+// ---------- start ----------
+(async () => {
+  const err = await spotify.handleRedirect();
+  if (err) status($('#setup-status'), err, 'error');
+  renderSetup();
+  renderLibrary();
+  restoreLast();
+  if (demo && !library) $('#update-library').click();
+})();

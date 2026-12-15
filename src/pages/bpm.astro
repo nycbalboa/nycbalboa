@@ -1,0 +1,204 @@
+---
+// Practice-music builder: pick a spread of tempos, get a Spotify playlist.
+// Not in the site menu (a tool for teachers and practice hosts).
+// Songs come from Shawn's BPM playlists in src/data/bpm-playlists.js; the code is in src/lib/bpm/.
+import Layout from '../layouts/Layout.astro';
+---
+<Layout title="Practice Music by BPM — NYC Balboa">
+  <div class="bpm-tool">
+    <h1>Practice music by BPM</h1>
+    <p class="lede">Choose a spread of tempos and get a Spotify playlist for practice or class.</p>
+
+    <p id="demo-note" class="card note" hidden>
+      Sample mode: made-up songs so you can try the builder. <a href="/bpm/">Use the real Spotify playlists</a>
+    </p>
+
+    <section id="setup" class="card" hidden>
+      <h2>Connect Spotify</h2>
+      <ol class="steps">
+        <li>Go to <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, sign in with your Spotify account and press <b>Create app</b>. (Already made one? Open it, press <b>Edit</b> in Settings and add the address below as another Redirect URI.)</li>
+        <li>Name: anything (e.g. "Practice by BPM"). Description: anything. Website: leave blank.</li>
+        <li>Redirect URI: paste this exactly, then press <b>Add</b>:
+          <div class="copy-line"><code id="redirect-uri"></code> <button type="button" id="copy-redirect" class="small">Copy</button></div>
+        </li>
+        <li>Under "Which API/SDKs are you planning to use?" tick <b>Web API</b>, agree to the terms, and <b>Save</b>.</li>
+        <li>Open the app's <b>Settings</b>, copy the <b>Client ID</b> and paste it here:
+          <div class="copy-line">
+            <input id="client-id" autocomplete="off" spellcheck="false" placeholder="Client ID" />
+            <button type="button" id="save-client-id" class="small">Save</button>
+          </div>
+        </li>
+        <li><button type="button" id="connect">Connect to Spotify</button></li>
+      </ol>
+      <p class="muted small-print">Spotify only lets the app's owner (who needs Premium) and up to 5 people added under the app's <b>User Management</b> use it. To let a co-teacher in, add their Spotify email there.</p>
+      <p id="setup-status" class="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Your songs</h2>
+      <p id="library-summary"></p>
+      <div class="buttons">
+        <button type="button" id="update-library">Update from Spotify</button>
+        <button type="button" id="export-library" class="secondary">Save to a file</button>
+        <label class="secondary button">Load a file<input type="file" id="import-library" accept=".json,application/json" hidden /></label>
+      </div>
+      <p id="library-status" class="status"></p>
+      <p id="account" class="muted small-print" hidden>Connected to Spotify. <button type="button" id="sign-out" class="link">Disconnect</button></p>
+    </section>
+
+    <section class="card">
+      <h2>Build a practice playlist</h2>
+      <div class="fields">
+        <label>Style <select id="cat"></select></label>
+        <label>Start from <select id="preset"></select></label>
+        <label>Minutes <input type="number" id="minutes" value="60" min="5" step="5" inputmode="numeric" /></label>
+      </div>
+
+      <h3>Spread of tempos</h3>
+      <p class="muted small-print">Give each range a weight. A range with weight 2 gets twice the time of one with weight 1.</p>
+      <div class="row head" aria-hidden="true"><span class="range-head">BPM range</span><span class="weight-head">Weight</span><span class="share-head">Share</span></div>
+      <div id="rows"></div>
+      <button type="button" id="add-row" class="link">+ Add a range</button>
+
+      <div class="fields">
+        <label>Order
+          <select id="order">
+            <option value="mixed">Mixed (fast songs spread out)</option>
+            <option value="wave">Build up, then cool down</option>
+            <option value="waves2">Two waves</option>
+            <option value="ramp">Slow to fast</option>
+            <option value="sections">In range order (top row first)</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="skip-recent" checked /> Don't repeat songs from my last <input type="number" id="skip-count" value="2" min="1" max="10" inputmode="numeric" /> saved playlists</label>
+        <p class="muted small-print hint">Counts playlists saved to Spotify from this phone or computer. If there aren't enough other songs at a tempo, it reuses them.</p>
+      </div>
+      <div class="buttons">
+        <button type="button" id="build" class="big">Build playlist</button>
+        <button type="button" id="save-settings" class="secondary">Save these settings</button>
+        <button type="button" id="delete-settings" class="link" hidden>Delete these settings</button>
+      </div>
+      <p id="settings-status" class="status"></p>
+      <p id="build-status" class="status"></p>
+    </section>
+
+    <section id="result" class="card" hidden>
+      <h2>Your playlist <span id="result-summary" class="muted"></span></h2>
+      <svg id="chart" role="img" aria-label="Tempo of each song in play order" preserveAspectRatio="none"></svg>
+      <p id="chart-range" class="muted small-print"></p>
+      <p class="muted small-print">Tap a BPM to set a song's exact tempo. Swap picks another song in the same range.</p>
+      <ol id="song-list"></ol>
+      <div class="fields">
+        <label>Name <input id="playlist-name" /></label>
+        <label class="check"><input type="checkbox" id="new-playlist" /> Keep this one: save it as a new playlist</label>
+        <p class="muted small-print hint">Normally this replaces the songs in your one practice playlist, so it doesn't pile up. Tick the box to keep this list as its own playlist.</p>
+      </div>
+      <div class="buttons">
+        <button type="button" id="save" class="big">Put in my practice playlist</button>
+        <button type="button" class="secondary" onclick="document.getElementById('build').click()">Shuffle again</button>
+      </div>
+      <p id="save-status" class="status"></p>
+    </section>
+  </div>
+</Layout>
+
+<script>
+  import '../lib/bpm/app.js';
+</script>
+
+<!-- Global (namespaced under .bpm-tool) because the rows and song list are drawn by JS. -->
+<style is:global>
+  .bpm-tool { max-width: 46rem; }
+  .bpm-tool [hidden] { display: none !important; }
+  main .bpm-tool h1 { margin-bottom: 1rem; }
+  .bpm-tool .lede { margin-bottom: 1.5rem; }
+  main .bpm-tool h2 {
+    margin: 0 0 0.9rem;
+    padding-top: 0;
+    border-top: none;
+    font-size: clamp(1.4rem, 3.5vw, 1.75rem);
+  }
+  main .bpm-tool h2::before { display: none; }
+  .bpm-tool a { color: var(--burgundy); text-decoration-color: rgba(131, 43, 66, 0.35); text-underline-offset: 3px; }
+  main .bpm-tool h3 {
+    margin: 1.2rem 0 0.4rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--sage);
+  }
+  .bpm-tool .card {
+    background: var(--paper-light);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.1rem 1.15rem;
+    margin: 0 0 1rem;
+    box-shadow: var(--shadow);
+  }
+  .bpm-tool .note { max-width: none; }
+  .bpm-tool .muted { color: var(--muted); }
+  .bpm-tool .small-print { font-size: 0.9rem; }
+  .bpm-tool .steps { padding-left: 1.3rem; margin: 0; }
+  .bpm-tool .steps li { margin-bottom: 0.7rem; padding-left: 0.2rem; }
+  .bpm-tool .steps li::marker { color: var(--brass); font-weight: 700; }
+  .bpm-tool .copy-line { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.35rem; }
+  .bpm-tool code { background: var(--paper); padding: 0.15rem 0.4rem; border-radius: 3px; word-break: break-all; }
+  .bpm-tool input, .bpm-tool select {
+    font: inherit; padding: 0.4rem 0.5rem; border: 1px solid var(--border); border-radius: 6px;
+    background: #fff; color: var(--ink); max-width: 100%;
+  }
+  .bpm-tool #client-id { flex: 1; min-width: 14rem; }
+  .bpm-tool button, .bpm-tool .button {
+    font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--burgundy); color: var(--paper-light); border: 1px solid var(--burgundy);
+    border-radius: 999px; padding: 0.5rem 1rem; display: inline-block;
+  }
+  .bpm-tool button:hover, .bpm-tool .button:hover { background: var(--burgundy-dark); border-color: var(--burgundy-dark); }
+  .bpm-tool button:disabled { opacity: 0.5; cursor: default; }
+  .bpm-tool button.secondary, .bpm-tool .button.secondary { background: transparent; color: var(--burgundy); }
+  .bpm-tool button.secondary:hover, .bpm-tool .button.secondary:hover { background: var(--paper); }
+  .bpm-tool button.small { padding: 0.3rem 0.75rem; font-size: 0.9rem; }
+  .bpm-tool button.big { font-size: 1.05rem; padding: 0.65rem 1.3rem; }
+  .bpm-tool button.link { background: none; border: none; color: var(--burgundy); padding: 0.2rem 0.3rem; border-radius: 4px; }
+  .bpm-tool button.link:hover { text-decoration: underline; background: none; }
+  .bpm-tool .buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.8rem 0 0.25rem; }
+  .bpm-tool .fields { display: flex; gap: 0.75rem 1rem; flex-wrap: wrap; margin: 0.5rem 0 1rem; }
+  .bpm-tool .fields label { display: flex; flex-direction: column; font-size: 0.9rem; color: var(--muted); gap: 0.2rem; }
+  .bpm-tool .fields label.check { flex-direction: row; align-items: center; gap: 0.4rem; color: var(--ink); font-size: 1rem; }
+  .bpm-tool .fields .hint { width: 100%; margin-top: -0.5rem; }
+  .bpm-tool #minutes, .bpm-tool #skip-count { width: 4.5rem; }
+  .bpm-tool #playlist-name { min-width: 16rem; }
+  /* Range rows: one fixed grid so the column labels line up on any screen. */
+  .bpm-tool .row {
+    display: grid;
+    grid-template-columns: 2.8rem 0.7rem 2.8rem 1.9rem 2.8rem 2.4rem 1.4rem;
+    gap: 0.25rem;
+    align-items: center;
+    padding: 0.45rem 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .bpm-tool .row > span:nth-child(2) { text-align: center; }
+  .bpm-tool .row input { width: 100%; padding: 0.3rem 0.1rem; text-align: center; font-size: 1rem; }
+  .bpm-tool .row .unit { color: var(--muted); font-size: 0.8rem; }
+  .bpm-tool .row .avail { grid-column: 1 / -1; font-size: 0.85rem; color: var(--muted); }
+  .bpm-tool .row .share { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bpm-tool .row .remove { padding: 0.2rem; }
+  .bpm-tool .row.head { border: none; padding: 0; font-size: 0.8rem; color: var(--muted); }
+  .bpm-tool .row.head .range-head { grid-column: 1 / 5; }
+  .bpm-tool .row.head .weight-head { grid-column: 5; text-align: center; }
+  .bpm-tool .row.head .share-head { grid-column: 6; text-align: right; }
+  .bpm-tool .status { white-space: pre-line; margin: 0.5rem 0 0; }
+  .bpm-tool .status:empty { display: none; }
+  .bpm-tool .status.error { color: var(--burgundy); font-weight: 600; }
+  .bpm-tool .status.ok { color: var(--sage); font-weight: 600; }
+  .bpm-tool #chart { width: 100%; height: 100px; display: block; margin: 0.25rem 0 0.2rem; }
+  .bpm-tool #chart rect { fill: var(--burgundy); }
+  .bpm-tool #chart rect:hover { fill: var(--brass); }
+  .bpm-tool #song-list { list-style: none; padding: 0; margin: 0 0 1rem; max-width: none; }
+  .bpm-tool #song-list li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
+  .bpm-tool #song-list .bpm { min-width: 3.3rem; padding: 0.3rem 0.4rem; border-radius: 6px; background: var(--paper); color: var(--ink); border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  .bpm-tool #song-list .title { flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+  .bpm-tool #song-list .actions { white-space: nowrap; }
+</style>
