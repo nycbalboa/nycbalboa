@@ -32,7 +32,7 @@ function cleanRows(rows) {
     weight: Math.max(0, num(r?.weight)),
   }));
 }
-function cleanSetting(v) {
+export function cleanSetting(v) {
   if (!isObj(v)) return null;
   return {
     name: text(v.name),

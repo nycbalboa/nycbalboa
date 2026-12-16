@@ -3,6 +3,7 @@ import { pickSongs, orderSongs, formatDuration } from './build.js';
 import * as spotify from './spotify.js';
 import * as settings from './settings.js';
 import * as sync from './sync.js';
+import { cleanSetting } from './merge.js';
 
 const $ = (sel) => document.querySelector(sel);
 const store = {
@@ -286,6 +287,88 @@ $('#save-settings').addEventListener('click', () => {
   fillPresets(`s:${entry.name}`);
   status($('#settings-status'), `Saved "${entry.name}".`, 'ok');
 });
+// ---------- share links ----------
+// A shared setting travels inside the link itself (#share=…), so nothing is stored
+// on the site and only people who get the link see it.
+function encodeShare(s) {
+  const compact = { n: s.name, c: s.cat, m: s.minutes, o: s.order, r: s.rows.map((r) => [r.min, r.max, r.weight]) };
+  const bytes = new TextEncoder().encode(JSON.stringify(compact));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeShare(code) {
+  const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+  const c = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0))));
+  const s = cleanSetting({ name: c.n, cat: c.c, minutes: c.m, order: c.o, rows: (c.r || []).map(([min, max, weight]) => ({ min, max, weight })) });
+  if (!s?.name || !categories.some((k) => k.key === s.cat) || !s.rows.length) throw new Error('bad share');
+  if (![...$('#order').options].some((o) => o.value === s.order)) s.order = 'mixed';
+  return s;
+}
+$('#share-settings').addEventListener('click', async () => {
+  const p = currentPreset();
+  const name = prompt('Name for the shared settings:', p?.name || '');
+  if (!name?.trim()) return;
+  const url = `${location.origin}/bpm/#share=${encodeShare({ name: name.trim(), ...currentSettings() })}`;
+  const st = $('#settings-status');
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      await navigator.share({ title: `${name.trim()}: practice music settings`, url });
+      status(st, 'Shared.', 'ok');
+    } else {
+      await navigator.clipboard.writeText(url);
+      status(st, `Link copied. Anyone who opens it can try or save "${name.trim()}".`, 'ok');
+    }
+  } catch (e) {
+    if (e?.name === 'AbortError') return; // closed the share menu
+    prompt('Copy this link:', url);
+  }
+});
+
+let shared = null; // a setting that arrived in a #share= link
+function takeSharedLink() {
+  if (!location.hash.startsWith('#share=')) return;
+  shared = null;
+  $('#shared').hidden = true;
+  try {
+    shared = decodeShare(location.hash.slice(7));
+  } catch {
+    status($('#settings-status'), "That share link didn't work. Ask for a new one.", 'error');
+  }
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!shared) return;
+  const style = categories.find((c) => c.key === shared.cat).name;
+  $('#shared-text').innerHTML = `<b>${esc(shared.name)}</b> was shared with you <span class="muted">(${esc(style)}, ${shared.minutes} min, ${shared.rows.length} tempo ranges)</span>`;
+  $('#shared').hidden = false;
+}
+function showShared() {
+  catSelect.value = shared.cat;
+  fillPresets();
+  $('#minutes').value = shared.minutes;
+  $('#order').value = shared.order;
+  renderRows(shared.rows.map((r) => ({ ...r })));
+  $('#shared').hidden = true;
+  $('#build').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+window.addEventListener('hashchange', takeSharedLink); // a link opened while the page is already open
+$('#shared-try').addEventListener('click', showShared);
+$('#shared-save').addEventListener('click', () => {
+  const same = (a) => JSON.stringify([a.minutes, a.order, a.rows]) === JSON.stringify([shared.minutes, shared.order, shared.rows]);
+  const mine = settings.savedList().filter((p) => p.cat === shared.cat);
+  let name = shared.name;
+  const existing = mine.find((p) => p.name === name);
+  if (existing && !same(existing)) {
+    let i = 2;
+    while (mine.some((p) => p.name === `${shared.name} (${i})`)) i++;
+    name = `${shared.name} (${i})`;
+  }
+  if (!existing || !same(existing)) settings.saveSetting({ ...shared, name });
+  catSelect.value = shared.cat;
+  fillPresets(`s:${name}`);
+  $('#shared').hidden = true;
+  status($('#settings-status'), `Saved "${name}" to your settings.`, 'ok');
+  $('#build').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+$('#shared-dismiss').addEventListener('click', () => ($('#shared').hidden = true));
+
 $('#delete-settings').addEventListener('click', () => {
   const p = currentPreset();
   if (!p || !confirm(`Delete "${p.name}"?`)) return;
@@ -572,5 +655,6 @@ settings.onChange((source) => {
   renderLibrary();
   if (!demo) loadPublished();
   restoreLast();
+  takeSharedLink();
   if (demo && !library) $('#update-library').click();
 })();
