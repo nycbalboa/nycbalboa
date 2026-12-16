@@ -19,6 +19,15 @@ import Layout from '../layouts/Layout.astro';
       <p id="sync-status" class="status"></p>
     </section>
 
+    <section id="shared" class="card note" hidden>
+      <p id="shared-text"></p>
+      <div class="buttons">
+        <button type="button" id="shared-save">Save to my settings</button>
+        <button type="button" id="shared-try" class="secondary">Just try it</button>
+        <button type="button" id="shared-dismiss" class="link">No thanks</button>
+      </div>
+    </section>
+
     <p id="demo-note" class="card note" hidden>
       Sample mode: made-up songs so you can try the builder. <a href="/bpm/">Use the real Spotify playlists</a>
     </p>
@@ -87,6 +96,7 @@ import Layout from '../layouts/Layout.astro';
       <div class="buttons">
         <button type="button" id="build" class="big">Build playlist</button>
         <button type="button" id="save-settings" class="secondary">Save these settings</button>
+        <button type="button" id="share-settings" class="secondary">Share link</button>
         <button type="button" id="delete-settings" class="link" hidden>Delete these settings</button>
       </div>
       <p id="settings-status" class="status"></p>
