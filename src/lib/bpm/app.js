@@ -51,6 +51,11 @@ const LIB = demo ? 'bpm.demoLibrary' : 'bpm.library';
 
 let library = store.get(LIB, null); // { updated, songs: [{ uri, name, artists, durationMs, bpm, cat }], source? }
 let canPublish = false; // signed in with an email allowed to publish the song list
+// Songs read from the person's own playlists ("My playlists"), by playlist id. Their
+// BPM and style come from the playlist's entry in settings, so editing them needs no re-read.
+const MYLIB = demo ? 'bpm.demoMyLibrary' : 'bpm.myLibrary';
+let myLibrary = store.get(MYLIB, { byPlaylist: {} }); // { byPlaylist: { id: { updated, songs: [{ uri, name, artists, durationMs }] } } }
+let source = store.get('bpm.source', 'both'); // both | shared | mine
 let overrides = settings.overrides(); // uri -> exact bpm (refreshed when settings change)
 let result = null; // { songs, rows, cat }
 
@@ -63,9 +68,22 @@ function status(el, msg, kind = '') {
   el.className = `status ${kind}`;
 }
 const bpmOf = (song) => overrides[song.uri] ?? song.bpm;
-function songsIn(cat) {
-  return (library?.songs || []).filter((s) => s.cat === cat).map((s) => ({ ...s, bpm: bpmOf(s) }));
+// Every song the builder can use, with its playlist BPM (before exact BPMs) and style.
+function allSongs() {
+  const mine = settings.myPlaylists().flatMap((p) => (myLibrary.byPlaylist[p.id]?.songs || []).map((s) => ({ ...s, bpm: p.bpm, cat: p.cat })));
+  const shared = library?.songs || [];
+  if (!mine.length) return shared;
+  if (source === 'mine') return mine;
+  if (source === 'shared') return shared;
+  const seen = new Set();
+  return [...mine, ...shared].filter((s) => !seen.has(`${s.cat}|${s.uri}`) && seen.add(`${s.cat}|${s.uri}`));
 }
+function songsIn(cat) {
+  return allSongs()
+    .filter((s) => s.cat === cat)
+    .map((s) => ({ ...s, base: s.bpm, bpm: bpmOf(s) }));
+}
+const hasSongs = () => allSongs().length > 0;
 
 // ---------- setup / sign-in ----------
 function renderSetup() {
@@ -108,7 +126,9 @@ function renderLibrary() {
     const from = library.source === 'published' ? 'From the shared song list, updated' : 'Updated';
     el.innerHTML = `${counts}<br><span class="muted">${from} ${esc(when)}</span>`;
   }
-  $('#build').disabled = !library?.songs?.length;
+  $('#build').disabled = !hasSongs();
+  // Others use the shared list; reading the BPM playlists themselves is for whoever shares it.
+  $('#update-library').hidden = !demo && library?.source === 'published' && !canPublish;
   $('#publish-library').hidden = demo || !canPublish || !library?.songs?.length;
   updateRowInfo();
 }
@@ -287,6 +307,106 @@ $('#save-settings').addEventListener('click', () => {
   fillPresets(`s:${entry.name}`);
   status($('#settings-status'), `Saved "${entry.name}".`, 'ok');
 });
+// ---------- my playlists ----------
+function playlistIdFrom(text) {
+  const m = String(text).match(/playlist[/:]([A-Za-z0-9]{10,40})/) || String(text).trim().match(/^([A-Za-z0-9]{22})$/);
+  return m ? m[1] : null;
+}
+function guessFromName(name) {
+  const n = (name.match(/\b(\d{2,3})\b/) || [])[1];
+  const bpm = n && Number(n) >= 40 && Number(n) <= 400 ? Number(n) : null;
+  const cat = /shuffle/i.test(name) ? 'shuffle' : /blues|ballroom/i.test(name) ? 'ballroomin' : 'swing';
+  return { bpm, cat };
+}
+function renderMyPlaylists() {
+  const list = settings.myPlaylists();
+  const box = $('#my-playlists');
+  box.innerHTML = '';
+  for (const p of list) {
+    const got = myLibrary.byPlaylist[p.id];
+    const row = document.createElement('div');
+    row.className = 'pl-row';
+    row.innerHTML = `
+      <span class="pl-name">${esc(p.name)} <span class="muted">${got ? `${got.songs.length} songs` : 'not read yet'}</span></span>
+      <label class="pl-bpm-wrap"><input type="number" class="pl-bpm" min="20" max="400" inputmode="numeric" value="${p.bpm}" aria-label="BPM"> BPM</label>
+      <select class="pl-cat" aria-label="Style">${categories.map((c) => `<option value="${c.key}"${c.key === p.cat ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      <button type="button" class="link pl-remove">Remove</button>`;
+    row.querySelector('.pl-bpm').addEventListener('change', (e) => {
+      const bpm = Math.round(Number(e.target.value));
+      if (bpm >= 20 && bpm <= 400) settings.setMyPlaylist({ ...p, bpm });
+    });
+    row.querySelector('.pl-cat').addEventListener('change', (e) => settings.setMyPlaylist({ ...p, cat: e.target.value }));
+    row.querySelector('.pl-remove').addEventListener('click', () => {
+      settings.removeMyPlaylist(p.id);
+      delete myLibrary.byPlaylist[p.id];
+      store.set(MYLIB, myLibrary);
+    });
+    box.appendChild(row);
+  }
+  $('#my-pl-read').hidden = !list.length;
+  $('#source-wrap').hidden = !list.length;
+  $('#source').value = source;
+  const unread = list.filter((p) => !myLibrary.byPlaylist[p.id]).length;
+  if (unread && !$('#my-pl-status').textContent) {
+    status($('#my-pl-status'), `${unread} playlist(s) not read on this device yet: press "Read my playlists".`);
+  }
+}
+async function readPlaylist(p) {
+  const songs = demo ? fakeSongsFor(p) : await spotify.playlistTracks(p.id);
+  myLibrary.byPlaylist[p.id] = { updated: Date.now(), songs };
+  store.set(MYLIB, myLibrary);
+  return songs.length;
+}
+function fakeSongsFor(p) {
+  return Array.from({ length: 8 }, (_, i) => ({ uri: `spotify:track:${p.id}${i}`, name: `${p.name} song ${i + 1}`, artists: 'Sample Band', durationMs: 150000 + i * 9000 }));
+}
+$('#my-pl-add').addEventListener('click', async () => {
+  const st = $('#my-pl-status');
+  const id = playlistIdFrom($('#my-pl-link').value);
+  if (!id) return status(st, 'Paste a Spotify playlist link (Share → Copy link to playlist in Spotify).', 'error');
+  if (!demo && !spotify.isSignedIn()) return status(st, 'Connect to Spotify first (above).', 'error');
+  const btn = $('#my-pl-add');
+  btn.disabled = true;
+  try {
+    status(st, 'Reading the playlist…');
+    const name = demo ? `Sample playlist ${id.slice(0, 4)}` : await spotify.playlistName(id);
+    const guess = guessFromName(name || '');
+    const p = { id, name: name || 'Playlist', bpm: guess.bpm || 160, cat: guess.cat };
+    const n = await readPlaylist(p);
+    settings.setMyPlaylist(p);
+    $('#my-pl-link').value = '';
+    status(st, guess.bpm ? `Added "${p.name}": ${n} songs at ${p.bpm} BPM.` : `Added "${p.name}" (${n} songs). Set its BPM below.`, 'ok');
+  } catch (e) {
+    const blocked = e instanceof spotify.ApiError && (e.status === 403 || e.status === 404);
+    status(st, blocked ? "Spotify won't let your connection read that playlist. Add playlists you made yourself (Spotify may block other people's)." : `Couldn't read that playlist: ${e.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#my-pl-read').addEventListener('click', async () => {
+  const st = $('#my-pl-status');
+  if (!demo && !spotify.isSignedIn()) return status(st, 'Connect to Spotify first (above).', 'error');
+  const list = settings.myPlaylists();
+  const problems = [];
+  let total = 0;
+  for (const [i, p] of list.entries()) {
+    status(st, `Reading ${p.name} (${i + 1} of ${list.length})…`);
+    try {
+      total += await readPlaylist(p);
+    } catch (e) {
+      problems.push(`${p.name}: ${e.message}`);
+    }
+  }
+  renderMyPlaylists();
+  renderLibrary();
+  status(st, problems.length ? `Read ${total} songs, but ${problems.length} playlist(s) couldn't be read:\n${problems.join('\n')}` : `Read ${total} songs.`, problems.length ? 'error' : 'ok');
+});
+$('#source').addEventListener('change', (e) => {
+  source = e.target.value;
+  store.set('bpm.source', source);
+  renderLibrary();
+});
+
 // ---------- share links ----------
 // A shared setting travels inside the link itself (#share=…), so nothing is stored
 // on the site and only people who get the link see it.
@@ -426,7 +546,7 @@ function updateRowInfo() {
     const fit = songs.filter((s) => s.bpm >= r.min && s.bpm <= r.max);
     const have = Math.round(fit.reduce((t, s) => t + s.durationMs, 0) / 60000);
     const parts = [`about ${Math.round((pcts[i] / 100) * minutes)} min`];
-    if (library?.songs?.length) parts.push(`${fit.length} songs (${have} min) to choose from`);
+    if (hasSongs()) parts.push(`${fit.length} songs (${have} min) to choose from`);
     d.querySelector('.avail').textContent = parts.join(' · ');
   });
 }
@@ -519,7 +639,7 @@ $('#song-list').addEventListener('click', (e) => {
     if (!options.length) return alert('No other songs in that tempo range.');
     result.songs[i] = { ...options[Math.floor(Math.random() * options.length)], row: song.row };
   } else if (btn.classList.contains('bpm')) {
-    const v = prompt(`Exact BPM for "${song.name}"?\n(Saved for next time. Leave blank to go back to the playlist's ${library.songs.find((s) => s.uri === song.uri)?.bpm}.)`, song.bpm);
+    const v = prompt(`Exact BPM for "${song.name}"?\n(Saved for next time. Leave blank to go back to the playlist's ${song.base ?? song.bpm}.)`, song.bpm);
     if (v === null) return;
     if (v.trim() === '') settings.setOverride(song.uri, null);
     else if (Number(v) > 0) settings.setOverride(song.uri, Math.round(Number(v)));
@@ -631,9 +751,11 @@ $('#sync-forget').addEventListener('click', async () => {
 });
 
 // Settings changed on another device (or merged in): redraw what shows them.
-settings.onChange((source) => {
+settings.onChange((from) => {
   overrides = settings.overrides();
-  if (source !== 'remote') return;
+  renderMyPlaylists();
+  renderLibrary();
+  if (from !== 'remote') return;
   renderSetup();
   const keep = $('#preset').value;
   const rows = readRows();
@@ -652,6 +774,7 @@ settings.onChange((source) => {
   }
   if (!demo) sync.start(renderSync);
   renderSetup();
+  renderMyPlaylists();
   renderLibrary();
   if (!demo) loadPublished();
   restoreLast();

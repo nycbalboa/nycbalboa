@@ -37,7 +37,7 @@ Organizers who take sign-ups at the door sign in with their Google account. We r
 
 ## Practice music page
 
-The [practice music by BPM](/bpm) page works on your own device. It keeps your settings (saved tempo spreads, exact BPMs you've set, recent playlists and your Spotify app's Client ID) in your browser, and talks to Spotify directly from your browser: your Spotify sign-in never passes through our site.
+The [practice music by BPM](/bpm) page works on your own device. It keeps your settings (saved tempo spreads, exact BPMs you've set, recent playlists, the Spotify playlists you've added under "My playlists" and your Spotify app's Client ID) in your browser, and talks to Spotify directly from your browser: your Spotify sign-in never passes through our site.
 
 If you choose to **sign in with Google** on that page, we receive your email address from Google and store those settings under it on our site (hosted by Cloudflare), so they're the same on all your devices. Nobody else can see them. You can remove them any time with "Remove my settings from the site" on that page.
 
