@@ -48,7 +48,8 @@ function fromOldFormat(d) {
 const demo = new URLSearchParams(location.search).has('demo');
 const LIB = demo ? 'bpm.demoLibrary' : 'bpm.library';
 
-let library = store.get(LIB, null); // { updated, songs: [{ uri, name, artists, durationMs, bpm, cat }] }
+let library = store.get(LIB, null); // { updated, songs: [{ uri, name, artists, durationMs, bpm, cat }], source? }
+let canPublish = false; // signed in with an email allowed to publish the song list
 let overrides = settings.overrides(); // uri -> exact bpm (refreshed when settings change)
 let result = null; // { songs, rows, cat }
 
@@ -103,9 +104,11 @@ function renderLibrary() {
       .map((c) => `${c.name}: <b>${library.songs.filter((s) => s.cat === c.key).length}</b>`)
       .join(' · ');
     const when = new Date(library.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-    el.innerHTML = `${counts}<br><span class="muted">Updated ${esc(when)}</span>`;
+    const from = library.source === 'published' ? 'From the shared song list, updated' : 'Updated';
+    el.innerHTML = `${counts}<br><span class="muted">${from} ${esc(when)}</span>`;
   }
   $('#build').disabled = !library?.songs?.length;
+  $('#publish-library').hidden = demo || !canPublish || !library?.songs?.length;
   updateRowInfo();
 }
 
@@ -144,12 +147,64 @@ $('#update-library').addEventListener('click', async () => {
       problems.length ? `Done, but ${problems.length} playlist(s) couldn't be read:\n${problems.join('\n')}` : `Done: ${songs.length} songs.`,
       problems.length ? 'error' : 'ok',
     );
+    // A complete read goes straight to the shared song list (a partial one waits for the button).
+    if (canPublish && !problems.length && songs.length) await publishLibrary();
   } catch (e) {
     status(st, e.message, 'error');
   } finally {
     btn.disabled = false;
   }
 });
+
+// ---------- shared song list (/api/bpm/library) ----------
+// Everyone's page loads the published list, so people whose Spotify can't read the
+// BPM playlists still get the songs. Whoever may publish keeps their own copy (it
+// has their latest exact BPMs) unless this device has no songs yet.
+async function loadPublished() {
+  try {
+    const since = library?.source === 'published' ? library.updated : 0;
+    const res = await fetch(`/api/bpm/library?since=${since}`, { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const r = await res.json();
+    canPublish = !!r.canPublish;
+    const pub = r.library;
+    if (pub?.songs?.length) {
+      const adopt = !library?.songs?.length || library.source === 'published' || (!canPublish && pub.updated > (library.updated || 0));
+      if (adopt) {
+        library = { ...pub, source: 'published' };
+        store.set(LIB, library);
+      }
+    }
+  } catch {
+    // Offline or not set up: keep whatever this device has.
+  }
+  renderLibrary();
+}
+
+async function publishLibrary() {
+  const st = $('#library-status');
+  const btn = $('#publish-library');
+  btn.disabled = true;
+  try {
+    // The shared list carries your exact BPMs.
+    const songs = library.songs.map((s) => ({ ...s, bpm: bpmOf(s) }));
+    const res = await fetch('/api/bpm/library', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updated: Date.now(), songs }),
+    });
+    if (!res.ok) throw new Error(`Sharing the song list failed (${res.status}).`);
+    const r = await res.json();
+    const extra = st.textContent && st.className.includes('ok') ? `${st.textContent} ` : '';
+    status(st, `${extra}Shared ${r.count} songs: everyone's page now uses this list.`, 'ok');
+  } catch (e) {
+    status(st, e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+$('#publish-library').addEventListener('click', publishLibrary);
 
 $('#export-library').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({ library, settings: settings.getData() }, null, 1)], { type: 'application/json' });
@@ -164,7 +219,7 @@ $('#import-library').addEventListener('change', async (e) => {
   try {
     const data = JSON.parse(await file.text());
     if (!data.library?.songs) throw new Error('That file is not a BPM library.');
-    library = data.library;
+    library = { updated: data.library.updated, songs: data.library.songs };
     store.set(LIB, library);
     // Files from before syncing have overrides and saved at the top level.
     settings.mergeIn(data.settings || fromOldFormat(data));
@@ -515,6 +570,7 @@ settings.onChange((source) => {
   if (!demo) sync.start(renderSync);
   renderSetup();
   renderLibrary();
+  if (!demo) loadPublished();
   restoreLast();
   if (demo && !library) $('#update-library').click();
 })();

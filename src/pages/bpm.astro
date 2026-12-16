@@ -40,7 +40,7 @@ import Layout from '../layouts/Layout.astro';
         </li>
         <li><button type="button" id="connect">Connect to Spotify</button></li>
       </ol>
-      <p class="muted small-print">Spotify only lets the app's owner (who needs Premium) and up to 5 people added under the app's <b>User Management</b> use it. To let a co-teacher in, add their Spotify email there.</p>
+      <p class="muted small-print">Spotify only lets an app's owner (who needs Premium) and up to 5 people added under the app's <b>User Management</b> use it. Two ways in: ask the owner of an app to add your Spotify email and use their Client ID, or make your own app with the steps above (you'll need Premium). Either way, the songs come from the shared song list below; Spotify is only needed to put the playlist in your account.</p>
       <p id="setup-status" class="status"></p>
     </section>
 
@@ -51,6 +51,7 @@ import Layout from '../layouts/Layout.astro';
         <button type="button" id="update-library">Update from Spotify</button>
         <button type="button" id="export-library" class="secondary">Save to a file</button>
         <label class="secondary button">Load a file<input type="file" id="import-library" accept=".json,application/json" hidden /></label>
+        <button type="button" id="publish-library" class="secondary" hidden>Share this list with everyone</button>
       </div>
       <p id="library-status" class="status"></p>
       <p id="account" class="muted small-print" hidden>Connected to Spotify. <button type="button" id="sign-out" class="link">Disconnect</button></p>
