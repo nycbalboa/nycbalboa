@@ -1,0 +1,16 @@
+{
+  "id": "/bpm/",
+  "name": "NYC Balboa Practice Music by BPM",
+  "short_name": "BPM Practice",
+  "description": "Build Spotify practice playlists from a spread of tempos.",
+  "start_url": "/bpm/",
+  "scope": "/",
+  "display": "minimal-ui",
+  "background_color": "#f4efe5",
+  "theme_color": "#fffdf8",
+  "icons": [
+    { "src": "/icons/bpm-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/bpm-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/bpm-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
