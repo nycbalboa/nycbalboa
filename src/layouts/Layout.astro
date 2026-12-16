@@ -2,12 +2,14 @@
 import CopyEmail from '../components/CopyEmail.astro';
 
 // app: which home screen app this page installs as. 'site' is NYC Balboa (opens
-// the homepage); 'desk' is the organizers' Bal Desk (opens the door desk).
+// the homepage); 'desk' is the organizers' Bal Desk (opens the door desk); 'bpm' is
+// BPM Practice (opens /bpm).
 // favicon: optional { svg, png } for a page with its own browser-tab icon (e.g. /bpm).
 const { title, app = 'site', favicon } = Astro.props;
 const APPS = {
   site: { manifest: '/site.webmanifest', icon: '/icons/apple-touch-icon.png', title: 'NYC Balboa', label: 'NYC Balboa' },
   desk: { manifest: '/admin.webmanifest', icon: '/icons/desk-apple-touch-icon.png', title: 'Bal Desk', label: 'the Bal Desk app' },
+  bpm: { manifest: '/bpm.webmanifest', icon: '/icons/bpm-apple-touch-icon.png', title: 'BPM Practice', label: 'BPM Practice' },
 };
 const homeApp = APPS[app] ?? APPS.site;
 const currentPath = Astro.url.pathname;
