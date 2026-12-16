@@ -108,8 +108,9 @@ const options = series
   : [];
 const chosen = options.find((o) => o.value === option) ?? options[0];
 
-// Shortcuts for signed-in organizers only. Only organizers have a sign-in
-// cookie, so everyone else skips the organizer-list check entirely.
+// Shortcuts for signed-in organizers only. Most visitors have no sign-in cookie
+// and skip the organizer-list check; people signed in only for the BPM page are
+// checked and simply aren't on the list.
 let organizer = null;
 try {
   const signedInEmail = await getSignedInEmail(Astro.cookies, env);

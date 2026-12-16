@@ -13,5 +13,14 @@
   "assets": {
     "binding": "ASSETS",
     "directory": "dist"
-  }
+  },
+  // The site's database (Cloudflare D1). Tables are created by the files in migrations/.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nycbalboa",
+      "database_id": "41ffdbcc-dd84-4028-9eca-75c9ef30c939",
+      "migrations_dir": "migrations"
+    }
+  ]
 }

@@ -35,18 +35,24 @@ Registration details are kept in a private Google Sheet that only NYC Balboa org
 
 Organizers who take sign-ups at the door sign in with their Google account. We receive only their name and email address from Google, to check that they’re on the organizer list. We don’t get access to anything else in their Google account.
 
+## Practice music page
+
+The [practice music by BPM](/bpm) page works on your own device. It keeps your settings (saved tempo spreads, exact BPMs you've set, recent playlists and your Spotify app's Client ID) in your browser, and talks to Spotify directly from your browser: your Spotify sign-in never passes through our site.
+
+If you choose to **sign in with Google** on that page, we receive your email address from Google and store those settings under it on our site (hosted by Cloudflare), so they're the same on all your devices. Nobody else can see them. You can remove them any time with "Remove my settings from the site" on that page.
+
 ## Cookies
 
 The site sets only a few cookies, all needed for it to work:
 
 - one that remembers you joined our email list, so the registration form doesn’t ask again
-- for organizers, one that keeps them signed in to the door page, plus a short-lived one used during Google sign-in
+- for organizers, and anyone who signs in on the practice music page, one that keeps them signed in, plus a short-lived one used during Google sign-in
 
 Stripe sets its own cookies on its checkout page.
 
 ## Sharing
 
-We don’t sell or rent your information, and we don’t share it with anyone except the services that make the site work: Stripe (payments), Google (the class sheet and organizer sign-in), Cloudflare (hosting) and Resend (which sends our welcome email and keeps our email list). Teachers and organizers see the class list so they can run the class.
+We don’t sell or rent your information, and we don’t share it with anyone except the services that make the site work: Stripe (payments), Google (the class sheet and Google sign-in), Cloudflare (hosting) and Resend (which sends our welcome email and keeps our email list). Teachers and organizers see the class list so they can run the class.
 
 ## How long we keep it
 

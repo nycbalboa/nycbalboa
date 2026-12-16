@@ -9,6 +9,16 @@ import Layout from '../layouts/Layout.astro';
     <h1>Practice music by BPM</h1>
     <p class="lede">Choose a spread of tempos and get a Spotify playlist for practice or class.</p>
 
+    <section id="sync" class="card sync" hidden>
+      <p id="sync-text"></p>
+      <a id="sync-signin" class="button" href="/api/auth/google/signin?next=/bpm/" hidden>Sign in with Google</a>
+      <p id="sync-signed-in" class="muted small-print" hidden>
+        <a id="sync-signout" href="/api/auth/signout?next=/bpm/">Sign out</a> ·
+        <button type="button" id="sync-forget" class="link">Remove my settings from the site</button>
+      </p>
+      <p id="sync-status" class="status"></p>
+    </section>
+
     <p id="demo-note" class="card note" hidden>
       Sample mode: made-up songs so you can try the builder. <a href="/bpm/">Use the real Spotify playlists</a>
     </p>
@@ -138,6 +148,9 @@ import Layout from '../layouts/Layout.astro';
     box-shadow: var(--shadow);
   }
   .bpm-tool .note { max-width: none; }
+  .bpm-tool .sync p { margin: 0 0 0.6rem; }
+  .bpm-tool .sync .button { text-decoration: none; }
+  .bpm-tool .sync #sync-signed-in { margin: 0; }
   .bpm-tool .muted { color: var(--muted); }
   .bpm-tool .small-print { font-size: 0.9rem; }
   .bpm-tool .steps { padding-left: 1.3rem; margin: 0; }
