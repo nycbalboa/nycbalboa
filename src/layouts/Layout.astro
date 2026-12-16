@@ -3,7 +3,8 @@ import CopyEmail from '../components/CopyEmail.astro';
 
 // app: which home screen app this page installs as. 'site' is NYC Balboa (opens
 // the homepage); 'desk' is the organizers' Bal Desk (opens the door desk).
-const { title, app = 'site' } = Astro.props;
+// favicon: optional { svg, png } for a page with its own browser-tab icon (e.g. /bpm).
+const { title, app = 'site', favicon } = Astro.props;
 const APPS = {
   site: { manifest: '/site.webmanifest', icon: '/icons/apple-touch-icon.png', title: 'NYC Balboa', label: 'NYC Balboa' },
   desk: { manifest: '/admin.webmanifest', icon: '/icons/desk-apple-touch-icon.png', title: 'Bal Desk', label: 'the Bal Desk app' },
@@ -16,8 +17,17 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="icon" type="image/png" href="/icons/favicon-32.png" sizes="32x32" />
+    {favicon ? (
+      <>
+        <link rel="icon" type="image/svg+xml" href={favicon.svg} />
+        <link rel="icon" type="image/png" href={favicon.png} sizes="32x32" />
+      </>
+    ) : (
+      <>
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="icon" type="image/png" href="/icons/favicon-32.png" sizes="32x32" />
+      </>
+    )}
     <link rel="apple-touch-icon" href={homeApp.icon} />
     <link rel="manifest" href={homeApp.manifest} />
     <meta name="theme-color" content="#fffdf8" />
