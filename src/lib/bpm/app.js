@@ -1,6 +1,8 @@
 import { categories, presets } from '../../data/bpm-playlists.js';
 import { pickSongs, orderSongs, formatDuration } from './build.js';
 import * as spotify from './spotify.js';
+import * as settings from './settings.js';
+import * as sync from './sync.js';
 
 const $ = (sel) => document.querySelector(sel);
 const store = {
@@ -23,25 +25,31 @@ const store = {
   if (!location.hash.startsWith('#move=')) return;
   try {
     const b64 = location.hash.slice(6).replace(/-/g, '+').replace(/_/g, '/');
-    const data = JSON.parse(decodeURIComponent(escape(atob(b64))));
-    if (data.clientId && !localStorage.getItem('bpm.clientId')) localStorage.setItem('bpm.clientId', data.clientId);
-    const mine = store.get('bpm.saved', []);
-    for (const s of data.saved || []) if (!mine.some((m) => m.cat === s.cat && m.name === s.name)) mine.push(s);
-    store.set('bpm.saved', mine);
-    store.set('bpm.overrides', { ...(data.overrides || {}), ...store.get('bpm.overrides', {}) });
-    if (data.history && !localStorage.getItem('bpm.history')) store.set('bpm.history', data.history);
-    if (data.last && !localStorage.getItem('bpm.last')) store.set('bpm.last', data.last);
+    settings.mergeIn(fromOldFormat(JSON.parse(decodeURIComponent(escape(atob(b64))))));
   } catch {
     // A garbled address just means nothing is moved.
   }
   history.replaceState(null, '', location.pathname + location.search);
 })();
 
+// Settings in the older, un-stamped format ({ clientId, saved: [], overrides: {},
+// history: [[uris]], last }) → the synced format, marked as older than any real change.
+function fromOldFormat(d) {
+  const t = 1;
+  const out = { v: 1, saved: {}, overrides: {}, history: [] };
+  if (d.clientId) out.clientId = { v: d.clientId, t };
+  if (d.last) out.last = { v: d.last, t };
+  for (const s of d.saved || []) out.saved[`${s.cat}|${s.name}`] = { v: s, t };
+  for (const [uri, bpm] of Object.entries(d.overrides || {})) out.overrides[uri] = { v: bpm, t };
+  (d.history || []).forEach((uris, i) => out.history.push({ t: 1 + i, uris }));
+  return out;
+}
+
 const demo = new URLSearchParams(location.search).has('demo');
 const LIB = demo ? 'bpm.demoLibrary' : 'bpm.library';
 
 let library = store.get(LIB, null); // { updated, songs: [{ uri, name, artists, durationMs, bpm, cat }] }
-let overrides = store.get('bpm.overrides', {}); // uri -> exact bpm
+let overrides = settings.overrides(); // uri -> exact bpm (refreshed when settings change)
 let result = null; // { songs, rows, cat }
 
 // ---------- helpers ----------
@@ -144,7 +152,7 @@ $('#update-library').addEventListener('click', async () => {
 });
 
 $('#export-library').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify({ library, overrides, saved }, null, 1)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ library, settings: settings.getData() }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'bpm-library.json';
@@ -157,14 +165,9 @@ $('#import-library').addEventListener('change', async (e) => {
     const data = JSON.parse(await file.text());
     if (!data.library?.songs) throw new Error('That file is not a BPM library.');
     library = data.library;
-    overrides = { ...data.overrides, ...overrides };
     store.set(LIB, library);
-    store.set('bpm.overrides', overrides);
-    for (const s of data.saved || []) {
-      if (!saved.some((m) => m.cat === s.cat && m.name === s.name)) saved.push(s);
-    }
-    store.set('bpm.saved', saved);
-    fillPresets($('#preset').value);
+    // Files from before syncing have overrides and saved at the top level.
+    settings.mergeIn(data.settings || fromOldFormat(data));
     renderLibrary();
     status($('#library-status'), `Loaded ${library.songs.length} songs.`, 'ok');
   } catch (err) {
@@ -176,18 +179,17 @@ $('#import-library').addEventListener('change', async (e) => {
 const catSelect = $('#cat');
 categories.forEach((c) => catSelect.add(new Option(c.name, c.key)));
 
-// Saved settings: [{ name, cat, minutes, order, rows }], kept in this browser
-// (and in "Save to a file"). The dropdown lists them first, then the built-in presets.
-let saved = store.get('bpm.saved', []);
+// Saved settings ({ name, cat, minutes, order, rows }) live in settings.js, which
+// syncs them. The dropdown lists them first ("s:" + name), then the built-in presets ("p" + index).
 
 function fillPresets(selectKey) {
   const sel = $('#preset');
   sel.innerHTML = '';
-  const mine = saved.map((p, i) => ({ p, i })).filter(({ p }) => p.cat === catSelect.value);
+  const mine = settings.savedList().filter((p) => p.cat === catSelect.value);
   if (mine.length) {
     const g = document.createElement('optgroup');
     g.label = 'My settings';
-    mine.forEach(({ p, i }) => g.appendChild(new Option(p.name, `s${i}`)));
+    mine.forEach((p) => g.appendChild(new Option(p.name, `s:${p.name}`)));
     sel.appendChild(g);
   }
   const g = document.createElement('optgroup');
@@ -199,8 +201,8 @@ function fillPresets(selectKey) {
 }
 function currentPreset() {
   const v = $('#preset').value || '';
-  const i = Number(v.slice(1));
-  return v[0] === 's' ? saved[i] : (presets[catSelect.value] || [])[i];
+  if (v.startsWith('s:')) return settings.savedList().find((p) => p.cat === catSelect.value && p.name === v.slice(2));
+  return (presets[catSelect.value] || [])[Number(v.slice(1))];
 }
 function applyPreset() {
   const p = currentPreset();
@@ -225,18 +227,14 @@ $('#save-settings').addEventListener('click', () => {
   const name = prompt('Name these settings (same name replaces the old one):', isSaved ? p.name : '');
   if (!name?.trim()) return;
   const entry = { name: name.trim(), ...currentSettings() };
-  const at = saved.findIndex((s) => s.cat === entry.cat && s.name === entry.name);
-  if (at >= 0) saved[at] = entry;
-  else saved.push(entry);
-  store.set('bpm.saved', saved);
-  fillPresets(`s${at >= 0 ? at : saved.length - 1}`);
+  settings.saveSetting(entry);
+  fillPresets(`s:${entry.name}`);
   status($('#settings-status'), `Saved "${entry.name}".`, 'ok');
 });
 $('#delete-settings').addEventListener('click', () => {
   const p = currentPreset();
   if (!p || !confirm(`Delete "${p.name}"?`)) return;
-  saved.splice(Number($('#preset').value.slice(1)), 1);
-  store.set('bpm.saved', saved);
+  settings.deleteSetting(p);
   fillPresets();
   status($('#settings-status'), `Deleted "${p.name}".`, 'ok');
 });
@@ -311,10 +309,10 @@ function build() {
   const minutes = Number($('#minutes').value) || 60;
   const avoid = new Set();
   const skipN = $('#skip-recent').checked ? Number($('#skip-count').value) || 0 : 0;
-  if (skipN) store.get('bpm.history', []).slice(-skipN).forEach((h) => h.forEach((u) => avoid.add(u)));
+  if (skipN) settings.history().slice(-skipN).forEach((h) => h.forEach((u) => avoid.add(u)));
   const { songs, shortRows } = pickSongs(songsIn(cat), rows, minutes, { avoid });
   result = { cat, rows, songs: orderSongs(songs, $('#order').value) };
-  store.set('bpm.last', { ...currentSettings(), preset: $('#preset').value });
+  settings.setLast({ ...currentSettings(), preset: $('#preset').value });
   const short = shortRows.map((i) => `${rows[i].min}–${rows[i].max}`);
   status(
     $('#build-status'),
@@ -385,9 +383,9 @@ $('#song-list').addEventListener('click', (e) => {
   } else if (btn.classList.contains('bpm')) {
     const v = prompt(`Exact BPM for "${song.name}"?\n(Saved for next time. Leave blank to go back to the playlist's ${library.songs.find((s) => s.uri === song.uri)?.bpm}.)`, song.bpm);
     if (v === null) return;
-    if (v.trim() === '') delete overrides[song.uri];
-    else if (Number(v) > 0) overrides[song.uri] = Math.round(Number(v));
-    store.set('bpm.overrides', overrides);
+    if (v.trim() === '') settings.setOverride(song.uri, null);
+    else if (Number(v) > 0) settings.setOverride(song.uri, Math.round(Number(v)));
+    overrides = settings.overrides();
     song.bpm = bpmOf(song);
     updateRowInfo();
   }
@@ -423,9 +421,7 @@ $('#save').addEventListener('click', async () => {
       if (id) url = await spotify.replacePlaylist(id, name, description, uris);
       if (!url) ({ url } = await spotify.createPlaylist(name, description, uris));
     }
-    const history = store.get('bpm.history', []);
-    history.push(result.songs.map((s) => s.uri));
-    store.set('bpm.history', history.slice(-10));
+    settings.addHistory(result.songs.map((s) => s.uri));
     st.className = 'status ok';
     st.innerHTML = `${$('#new-playlist').checked ? 'Saved as a new playlist' : 'Your practice playlist now has these songs'}. <a href="${esc(url)}" target="_blank" rel="noopener">Open in Spotify</a>`;
   } catch (e) {
@@ -462,7 +458,7 @@ function makeDemoLibrary() {
 
 // Opens with the settings used for the last playlist built on this device.
 function restoreLast() {
-  const last = store.get('bpm.last', null);
+  const last = settings.getLast();
   if (!last || !categories.some((c) => c.key === last.cat)) return fillPresets();
   catSelect.value = last.cat;
   fillPresets(last.preset);
@@ -471,10 +467,52 @@ function restoreLast() {
   renderRows(last.rows);
 }
 
+// ---------- syncing between devices ----------
+function renderSync({ status: st, email, message }) {
+  const box = $('#sync');
+  box.hidden = demo || st === 'checking' || st === 'unavailable';
+  const text = {
+    'signed-out': 'Your saved settings, exact BPMs and Spotify Client ID are kept on this device only. Sign in to have them on all your devices.',
+    on: `Your settings are kept in step on every device where you sign in as <b>${esc(email)}</b>.`,
+    error: `Couldn't sync your settings just now. They're safe on this device. (${esc(message)})`,
+  }[st];
+  $('#sync-text').innerHTML = text || '';
+  $('#sync-signin').hidden = st !== 'signed-out';
+  $('#sync-signin').href = sync.signInUrl();
+  $('#sync-signed-in').hidden = st !== 'on' && st !== 'error';
+  $('#sync-signout').href = sync.signOutUrl();
+  if (message && st === 'on') status($('#sync-status'), message, 'ok');
+}
+$('#sync-forget').addEventListener('click', async () => {
+  if (!confirm('Remove your saved BPM settings from nycbalboa.com? This device keeps its own copy.')) return;
+  try {
+    await sync.forget();
+  } catch (e) {
+    status($('#sync-status'), e.message, 'error');
+  }
+});
+
+// Settings changed on another device (or merged in): redraw what shows them.
+settings.onChange((source) => {
+  overrides = settings.overrides();
+  if (source !== 'remote') return;
+  renderSetup();
+  const keep = $('#preset').value;
+  const rows = readRows();
+  fillPresets(keep);
+  if (!keep.startsWith('s:')) renderRows(rows); // don't undo edits to a built-in starting point
+  updateRowInfo();
+});
+
 // ---------- start ----------
 (async () => {
   const err = await spotify.handleRedirect();
   if (err) status($('#setup-status'), err, 'error');
+  if (new URLSearchParams(location.search).get('problem') === 'signin') {
+    status($('#sync-status'), "Google sign-in didn't finish. Please try again.", 'error');
+    history.replaceState(null, '', location.pathname);
+  }
+  if (!demo) sync.start(renderSync);
   renderSetup();
   renderLibrary();
   restoreLast();

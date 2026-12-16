@@ -1,6 +1,8 @@
 // Minimal Spotify Web API client for the browser: sign-in with PKCE (no server,
 // no secret), read playlists, create a playlist. Tokens stay in this browser.
 
+import { getClientId, setClientId } from './settings.js';
+
 const AUTH_URL = 'https://accounts.spotify.com/authorize';
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const API = 'https://api.spotify.com/v1';
@@ -12,15 +14,14 @@ const SCOPES = [
 ].join(' ');
 
 const K = {
-  clientId: 'bpm.clientId',
   verifier: 'bpm.pkceVerifier',
   state: 'bpm.pkceState',
   token: 'bpm.token',
 };
 
 export const redirectUri = () => `${location.origin}/bpm/`;
-export const getClientId = () => localStorage.getItem(K.clientId) || '';
-export const setClientId = (id) => localStorage.setItem(K.clientId, id.trim());
+// The Client ID is one of the synced settings (settings.js).
+export { getClientId, setClientId };
 
 function randomString(bytes = 48) {
   const a = crypto.getRandomValues(new Uint8Array(bytes));

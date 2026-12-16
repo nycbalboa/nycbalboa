@@ -1,8 +1,8 @@
 // "Sign in with Google" for the whole site. Signing in only establishes WHO
 // someone is (a verified Google email); each page decides what they may do
 // (e.g. the door page checks the classes sheet's "Door access" tab).
-// For now the callback only creates sessions for organizers on that tab; see
-// src/pages/api/auth/google/callback.js.
+// The callback creates sessions for organizers on that tab, and for anyone
+// signing in from the BPM page (/bpm); see src/pages/api/auth/google/callback.js.
 //
 // Secrets (Cloudflare Worker secrets; .dev.vars locally):
 //   GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET  (Google Cloud OAuth client
