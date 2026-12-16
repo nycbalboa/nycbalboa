@@ -14,11 +14,12 @@
 //   saved:     { 'swing|Fast Wednesday': { v: { name, cat, minutes, order, rows } | null, t } }
 //   overrides: { 'spotify:track:…': { v: 213 | null, t } }  exact BPMs
 //   history:   [{ t, uris: [...] }]                         last 10 playlists saved to Spotify
+//   playlists: { '<spotify playlist id>': { v: { id, name, bpm, cat } | null, t } }   "My playlists"
 // }
 
-const LIMITS = { saved: 300, overrides: 20000, history: 10, uris: 600, text: 200 };
+const LIMITS = { saved: 300, overrides: 20000, history: 10, uris: 600, text: 200, playlists: 200 };
 
-export const emptySettings = () => ({ v: 1, clientId: null, last: null, saved: {}, overrides: {}, history: [] });
+export const emptySettings = () => ({ v: 1, clientId: null, last: null, saved: {}, overrides: {}, history: [], playlists: {} });
 
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const time = (x) => (Number.isFinite(x?.t) && x.t > 0 ? Math.floor(x.t) : 0);
@@ -43,6 +44,10 @@ export function cleanSetting(v) {
     ...(v.preset != null ? { preset: text(v.preset) } : {}),
   };
 }
+function cleanPlaylist(v) {
+  if (!isObj(v) || !/^[A-Za-z0-9]{10,40}$/.test(v.id || '')) return null;
+  return { id: v.id, name: text(v.name), bpm: Math.max(20, Math.min(400, Math.round(num(v.bpm)) || 160)), cat: text(v.cat, 40) };
+}
 function stamped(x, clean) {
   if (!isObj(x) || !time(x)) return null;
   return { v: x.v == null ? null : clean(x.v), t: time(x) };
@@ -66,6 +71,10 @@ export function normalizeSettings(d) {
     .filter((h) => time(h) && Array.isArray(h.uris))
     .map((h) => ({ t: time(h), uris: h.uris.slice(0, LIMITS.uris).map((u) => text(u, 100)) }))
     .slice(-LIMITS.history);
+  for (const [k, x] of Object.entries(isObj(d.playlists) ? d.playlists : {}).slice(0, LIMITS.playlists)) {
+    const s = stamped(x, cleanPlaylist);
+    if (s && (s.v === null || s.v?.id === k)) out.playlists[k] = s;
+  }
   return out;
 }
 
@@ -88,6 +97,7 @@ export function mergeSettings(a, b) {
     saved: mergeMap(a.saved, b.saved),
     overrides: mergeMap(a.overrides, b.overrides),
     history: [...history.values()].sort((x, y) => x.t - y.t).slice(-LIMITS.history),
+    playlists: mergeMap(a.playlists, b.playlists),
   };
 }
 

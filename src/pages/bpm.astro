@@ -67,9 +67,28 @@ import Layout from '../layouts/Layout.astro';
     </section>
 
     <section class="card">
+      <h2>My playlists</h2>
+      <p class="muted small-print">Have your own Spotify playlists sorted by tempo? Paste a playlist's link (in Spotify: Share → Copy link to playlist) and give it a BPM. They're kept with your settings.</p>
+      <div id="my-playlists"></div>
+      <div class="copy-line">
+        <input id="my-pl-link" autocomplete="off" spellcheck="false" placeholder="Spotify playlist link" />
+        <button type="button" id="my-pl-add" class="small">Add</button>
+      </div>
+      <div class="buttons"><button type="button" id="my-pl-read" class="secondary" hidden>Read my playlists</button></div>
+      <p id="my-pl-status" class="status"></p>
+    </section>
+
+    <section class="card">
       <h2>Build a practice playlist</h2>
       <div class="fields">
         <label>Style <select id="cat"></select></label>
+        <label id="source-wrap" hidden>Songs from
+          <select id="source">
+            <option value="both">Shared list + my playlists</option>
+            <option value="mine">My playlists only</option>
+            <option value="shared">Shared list only</option>
+          </select>
+        </label>
         <label>Start from <select id="preset"></select></label>
         <label>Minutes <input type="number" id="minutes" value="60" min="5" step="5" inputmode="numeric" /></label>
       </div>
@@ -167,6 +186,11 @@ import Layout from '../layouts/Layout.astro';
   .bpm-tool .steps { padding-left: 1.3rem; margin: 0; }
   .bpm-tool .steps li { margin-bottom: 0.7rem; padding-left: 0.2rem; }
   .bpm-tool .steps li::marker { color: var(--brass); font-weight: 700; }
+  .bpm-tool .pl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+  .bpm-tool .pl-name { flex: 1 1 100%; }
+  .bpm-tool .pl-bpm { width: 4.2rem; }
+  .bpm-tool .pl-bpm-wrap { display: flex; align-items: center; gap: 0.3rem; }
+  .bpm-tool #my-pl-link { flex: 1 1 14rem; min-width: 0; }
   .bpm-tool .copy-line { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.35rem; }
   .bpm-tool code { background: var(--paper); padding: 0.15rem 0.4rem; border-radius: 3px; word-break: break-all; }
   .bpm-tool input, .bpm-tool select {

@@ -90,6 +90,15 @@ export const overrides = () =>
   Object.fromEntries(Object.entries(data.overrides).filter(([, x]) => x.v != null).map(([k, x]) => [k, x.v]));
 export const setOverride = (uri, bpm) => change((t) => (data.overrides[uri] = { v: bpm ?? null, t }));
 
+// "My playlists": the person's own Spotify playlists, each with a BPM and style.
+export const myPlaylists = () =>
+  Object.values(data.playlists || {})
+    .map((x) => x.v)
+    .filter(Boolean)
+    .sort((a, b) => a.cat.localeCompare(b.cat) || a.bpm - b.bpm || a.name.localeCompare(b.name));
+export const setMyPlaylist = (p) => change((t) => (data.playlists[p.id] = { v: p, t }));
+export const removeMyPlaylist = (id) => change((t) => (data.playlists[id] = { v: null, t }));
+
 // Lists of song uris, oldest first.
 export const history = () => data.history.map((h) => h.uris);
 export const addHistory = (uris) => change((t) => data.history.push({ t, uris }));
