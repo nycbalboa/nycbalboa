@@ -7,7 +7,6 @@
 import { batchUpdate, safeCell } from '../google-sheets.js';
 import { CLASSES_SHEET_ID, TIME_ZONE } from './config.js';
 import { inBackground, sendWelcomeEmail } from './welcome-email.js';
-import { sendRegistrationAlert } from './registration-alert.js';
 
 const RESEND = 'https://api.resend.com';
 
@@ -56,16 +55,7 @@ async function addIfAsked(env, { announcements, email, name, rows = [] }) {
 }
 
 // Everything that follows a registration, after the response is sent: the
-// welcome email, if they asked, the announcements list, and for online
-// registrations a heads-up to REGISTRATION_ALERT_EMAIL (door sign-ups are
-// added by an organizer, who already knows).
+// welcome email and, if they asked, the announcements list.
 export function afterRegistration(locals, env, registration) {
-  inBackground(
-    locals,
-    Promise.allSettled([
-      sendWelcomeEmail(env, registration),
-      addIfAsked(env, registration),
-      registration.online ? sendRegistrationAlert(env, registration) : null,
-    ])
-  );
+  inBackground(locals, Promise.allSettled([sendWelcomeEmail(env, registration), addIfAsked(env, registration)]));
 }

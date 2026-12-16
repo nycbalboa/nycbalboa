@@ -15,9 +15,9 @@ export const RATES = ['Student', 'Regular'];
 export const CONTACT_EMAIL = 'hello@nycbalboa.com';
 export const CONTACT_HREF = `mailto:${CONTACT_EMAIL}`;
 
-// Gets a short "New registration" email for every paid online registration, so
-// organizers don't have to keep checking the roster. Not shown on the site.
-export const REGISTRATION_ALERT_EMAIL = CONTACT_EMAIL;
+// Gets a blind copy of every welcome email, so organizers see each
+// registration without checking the roster.
+export const WELCOME_BCC_EMAIL = CONTACT_EMAIL;
 
 // The class waiver at /waiver (words in src/content/waiver.md). Change this
 // date whenever the waiver's wording changes, so the Registrations sheet

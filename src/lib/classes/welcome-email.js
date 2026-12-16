@@ -1,12 +1,13 @@
 // The welcome email students get after registering (words in
 // src/content/welcome-email.md). Sent from hello@nycbalboa.com through Resend
 // (secret RESEND_API_KEY on the Worker). Without the secret nothing is sent and
-// registration works exactly as before. Column U ("Welcome email") of the
+// registration works exactly as before. A blind copy goes to
+// WELCOME_BCC_EMAIL (hello@), so organizers see each registration as it happens. Column U ("Welcome email") of the
 // Registrations tab notes whether it went out.
 
 import { compiledContent, rawContent } from '../../content/welcome-email.md';
 import { batchUpdate, safeCell } from '../google-sheets.js';
-import { CLASSES_SHEET_ID, CONTACT_EMAIL, TIME_ZONE } from './config.js';
+import { CLASSES_SHEET_ID, CONTACT_EMAIL, TIME_ZONE, WELCOME_BCC_EMAIL } from './config.js';
 import { formatDate, loadClasses, timeRange } from './model.js';
 
 const FROM = `NYC Balboa <${CONTACT_EMAIL}>`;
@@ -101,7 +102,7 @@ ${body}
 
 // Sends through Resend. The payment ID (or row) makes a retry within 24 hours
 // a no-op, so the webhook and the thanks page can't send it twice.
-export async function sendEmail(env, { to, subject, text, html, idempotencyKey, replyTo = CONTACT_EMAIL }) {
+export async function sendEmail(env, { to, bcc, subject, text, html, idempotencyKey }) {
   if (!env.RESEND_API_KEY) return { sent: false, reason: 'not set up' };
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -110,7 +111,7 @@ export async function sendEmail(env, { to, subject, text, html, idempotencyKey, 
       'Content-Type': 'application/json',
       ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey.slice(0, 256) } : {}),
     },
-    body: JSON.stringify({ from: FROM, to: [to], reply_to: replyTo, subject, text, html }),
+    body: JSON.stringify({ from: FROM, to: [to], ...(bcc ? { bcc: [bcc] } : {}), reply_to: CONTACT_EMAIL, subject, text, html }),
   });
   const data = await response.json().catch(() => ({}));
   // The same email is already being sent by the other path: not a failure.
@@ -140,7 +141,7 @@ export async function sendWelcomeEmail(env, { email, name, role, rate, seriesKey
     const series = seriesKeys.map((key) => classes.series.find((s) => s.key === key)).filter(Boolean);
     if (series.length !== seriesKeys.length) throw new Error(`series not found: ${seriesKeys.join(', ')}`);
     const message = buildWelcomeEmail({ name, role, rate, series, settings: classes.settings, online, testMode: classes.mode !== 'live' });
-    const result = await sendEmail(env, { to: String(email).trim(), ...message, idempotencyKey });
+    const result = await sendEmail(env, { to: String(email).trim(), bcc: WELCOME_BCC_EMAIL, ...message, idempotencyKey });
     if (!result.duplicate) note = `Sent ${stamp()}`;
     return result;
   } catch (error) {
