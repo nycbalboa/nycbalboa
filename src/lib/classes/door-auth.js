@@ -4,7 +4,7 @@
 
 import { getSignedInEmail, normalizeEmail } from '../auth.js';
 import { batchGet } from '../google-sheets.js';
-import { CLASSES_SHEET_ID } from './config.js';
+import { classesSheetId } from './config.js';
 
 // Rows of the "Door access" tab: [Google email, Name, Notes, Receives money].
 // "Receives money" marks whoever cash is handed to (e.g. Shawn).
@@ -20,7 +20,7 @@ export function parseAllowList(rows) {
 }
 
 export async function findDoorPerson(env, email) {
-  const [rows] = await batchGet(env, CLASSES_SHEET_ID, ["'Door access'!A2:D"]);
+  const [rows] = await batchGet(env, classesSheetId(env), ["'Door access'!A2:D"]);
   const people = parseAllowList(rows);
   const key = normalizeEmail(email);
   const entry = people.get(key);
@@ -40,7 +40,7 @@ export async function getDoorPerson(cookies, env) {
 
 // Names of the people cash should be handed to ("Receives money" ticked).
 export async function moneyReceivers(env) {
-  const [rows] = await batchGet(env, CLASSES_SHEET_ID, ["'Door access'!A2:D"]);
+  const [rows] = await batchGet(env, classesSheetId(env), ["'Door access'!A2:D"]);
   const names = [...parseAllowList(rows).values()].filter((p) => p.receivesMoney).map((p) => p.name).filter(Boolean);
   return [...new Set(names)];
 }

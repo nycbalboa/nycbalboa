@@ -3,7 +3,7 @@
 // "option" is "series" (this series only) or "bundle" (Balboa 1 + the Balboa 2
 // after it, advance only).
 
-import { RATES, ROLES, WAIVER_VERSION } from '../../../lib/classes/config.js';
+import { isPreview, RATES, ROLES, WAIVER_VERSION } from '../../../lib/classes/config.js';
 import { loadClasses, shortDay } from '../../../lib/classes/model.js';
 import { getEnv } from '../../../lib/classes/env.js';
 import { createCheckoutSession, StripeNotConfiguredError } from '../../../lib/stripe.js';
@@ -63,6 +63,9 @@ export async function POST(context) {
     waiver_agreed_at: waiverAgreedAt,
     // "Email me about future classes and events" (unticked by default).
     announcements: form.get('announcements') === 'yes' ? 'yes' : 'no',
+    // Marks test payments made on a preview build, so the live site's webhook
+    // (which shares the Stripe sandbox's events) never records them.
+    ...(isPreview(env) ? { site: 'preview' } : {}),
   };
 
   try {

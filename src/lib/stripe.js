@@ -1,6 +1,8 @@
 // Minimal Stripe client for Cloudflare Workers (plain fetch, no SDK).
 // Secrets: STRIPE_SECRET_KEY (sk_test_… or sk_live_…) and STRIPE_WEBHOOK_SECRET (whsec_…).
 
+import { isPreview } from './classes/config.js';
+
 const API = 'https://api.stripe.com/v1';
 const encoder = new TextEncoder();
 
@@ -10,14 +12,21 @@ export class StripeNotConfiguredError extends Error {
   }
 }
 
+// Preview builds (any branch except main) only ever use a test key: a live key
+// there is ignored, so a test sign-up on a preview can't charge a real card.
+function secretKey(env) {
+  const key = String(env.STRIPE_SECRET_KEY || '');
+  return isPreview(env) && key.startsWith('sk_live_') ? '' : key;
+}
+
 export function stripeConfigured(env) {
-  return Boolean(env.STRIPE_SECRET_KEY);
+  return Boolean(secretKey(env));
 }
 
 // Registrations made with a test key are tagged "test" so they never count toward
 // the real class totals once the live key is in place.
 export function stripeMode(env) {
-  return String(env.STRIPE_SECRET_KEY || '').startsWith('sk_live_') ? 'live' : 'test';
+  return secretKey(env).startsWith('sk_live_') ? 'live' : 'test';
 }
 
 // Stripe takes nested params as form fields: line_items[0][price_data][currency]=usd
@@ -36,7 +45,7 @@ async function stripeRequest(env, method, path, params) {
   const response = await fetch(`${API}${path}`, {
     method,
     headers: {
-      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      Authorization: `Bearer ${secretKey(env)}`,
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: params ? encodeForm(params).toString() : undefined,

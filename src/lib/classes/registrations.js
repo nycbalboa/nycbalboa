@@ -1,7 +1,7 @@
 // Writes registrations and waitlist sign-ups to the classes sheet.
 
 import { appendRow, batchGet, batchUpdate, safeCell, updateRange } from '../google-sheets.js';
-import { CLASSES_SHEET_ID, ROLES, RATES, TIME_ZONE } from './config.js';
+import { classesSheetId, ROLES, RATES, TIME_ZONE } from './config.js';
 import { forgetCachedSheet, isoDate, serialToParts } from './model.js';
 import { paymentFee } from '../stripe.js';
 
@@ -60,7 +60,7 @@ const seriesKeyOf = (serial) => isoDate(serialToParts(serial));
 
 // Every sheet row with this payment ID (a bundle has two: one per series).
 async function findPaymentRows(env, paymentId) {
-  const [rows] = await batchGet(env, CLASSES_SHEET_ID, ['Registrations!J2:J']);
+  const [rows] = await batchGet(env, classesSheetId(env), ['Registrations!J2:J']);
   return rows.flatMap((row, index) => (String(row[0] ?? '') === paymentId ? [index + 2] : []));
 }
 
@@ -99,7 +99,7 @@ export async function recordStripeRegistration(env, session) {
   const rows = [];
   for (const [i, key] of keys.entries()) {
     const bundleNote = bundle ? `Balboa 1 + 2 bundle (${i + 1} of 2), $${total} in all.` : '';
-    const reply = await appendRow(env, CLASSES_SHEET_ID, 'Registrations!A:V', [
+    const reply = await appendRow(env, classesSheetId(env), 'Registrations!A:V', [
       timestamp(),
       seriesCell(key),
       meta.role,
@@ -147,12 +147,12 @@ export async function markRefunded(env, paymentId) {
   forgetCachedSheet();
   const rows = await findPaymentRows(env, String(paymentId));
   if (rows.length === 0) return false;
-  await batchUpdate(env, CLASSES_SHEET_ID, rows.map((row) => ({ range: `Registrations!L${row}`, values: [['Refunded']] })));
+  await batchUpdate(env, classesSheetId(env), rows.map((row) => ({ range: `Registrations!L${row}`, values: [['Refunded']] })));
   return true;
 }
 
 export async function addToWaitlist(env, { seriesKey, role, name, email, mode }) {
-  await appendRow(env, CLASSES_SHEET_ID, 'Waitlist!A:H', [
+  await appendRow(env, classesSheetId(env), 'Waitlist!A:H', [
     timestamp(),
     seriesCell(seriesKey),
     role,
@@ -191,7 +191,7 @@ export async function addDoorRegistration(env, { seriesKey, partnerKey = null, t
   const rows = [];
   for (const [i, key] of keys.entries()) {
     const bundleNote = bundle ? ` Balboa 1 + 2 bundle (${i + 1} of 2), $${amount} in all.` : '';
-    const reply = await appendRow(env, CLASSES_SHEET_ID, 'Registrations!A:V', [
+    const reply = await appendRow(env, classesSheetId(env), 'Registrations!A:V', [
       timestamp(),
       seriesCell(key),
       role,
@@ -230,7 +230,7 @@ function collectorOf(row) {
 
 // Cash still to be handed over (grouped by who collected it), plus recent hand-overs.
 export async function cashLedger(env, mode) {
-  const [rows] = await batchGet(env, CLASSES_SHEET_ID, ['Registrations!A2:P']);
+  const [rows] = await batchGet(env, classesSheetId(env), ['Registrations!A2:P']);
   const entries = rows
     .map((row, index) => ({ row, rowNumber: index + 2 }))
     .filter(({ row }) =>
@@ -258,7 +258,7 @@ export async function cashLedger(env, mode) {
 // Marks cash as received. Each item names a row the page showed; the row must
 // still be the same person and not yet handed over, or it's skipped.
 export async function markHandedOver(env, { items, by }) {
-  const [rows] = await batchGet(env, CLASSES_SHEET_ID, ['Registrations!A2:P']);
+  const [rows] = await batchGet(env, classesSheetId(env), ['Registrations!A2:P']);
   const stamp = safeCell(`${timestamp().split(' ')[0]}, received by ${by}`);
   const data = [];
   for (const item of items) {
@@ -268,7 +268,7 @@ export async function markHandedOver(env, { items, by }) {
     const open = HAND_OVER_METHODS.includes(String(row[5] ?? '')) && !String(row[15] ?? '').trim();
     if (samePerson && open) data.push({ range: `Registrations!P${item.row}`, values: [[stamp]] });
   }
-  if (data.length > 0) await batchUpdate(env, CLASSES_SHEET_ID, data);
+  if (data.length > 0) await batchUpdate(env, classesSheetId(env), data);
   return { updated: data.length, skipped: items.length - data.length };
 }
 
@@ -283,7 +283,7 @@ function checkInStamp(by) {
 // same person in the same series; null if the row is missing or has changed.
 async function readSameRow(env, { row, seriesKey, timestampSerial, name }) {
   if (!Number.isInteger(row) || row < 2) return null;
-  const [rows] = await batchGet(env, CLASSES_SHEET_ID, [`Registrations!A${row}:N${row}`]);
+  const [rows] = await batchGet(env, classesSheetId(env), [`Registrations!A${row}:N${row}`]);
   const current = rows[0] || [];
   const sameSeries = typeof current[1] === 'number' && seriesKeyOf(current[1]) === seriesKey;
   const samePerson = current[0] === timestampSerial && String(current[7] ?? '').trim() === name;
@@ -298,7 +298,7 @@ export async function checkInRegistration(env, { row, seriesKey, timestampSerial
   if (!current) return { ok: false, reason: 'changed' };
   if (current[11] !== 'Paid') return { ok: false, reason: 'not-paid' };
   if (String(current[13] ?? '').trim()) return { ok: true, already: true };
-  await updateRange(env, CLASSES_SHEET_ID, `Registrations!N${row}`, [[checkInStamp(by)]]);
+  await updateRange(env, classesSheetId(env), `Registrations!N${row}`, [[checkInStamp(by)]]);
   return { ok: true };
 }
 
@@ -308,7 +308,7 @@ export async function undoCheckIn(env, { row, seriesKey, timestampSerial, name }
   const current = await readSameRow(env, { row, seriesKey, timestampSerial, name });
   if (!current) return { ok: false, reason: 'changed' };
   if (!String(current[13] ?? '').trim()) return { ok: true, already: true };
-  await updateRange(env, CLASSES_SHEET_ID, `Registrations!N${row}`, [['']]);
+  await updateRange(env, classesSheetId(env), `Registrations!N${row}`, [['']]);
   return { ok: true };
 }
 
@@ -317,7 +317,7 @@ export async function undoCheckIn(env, { row, seriesKey, timestampSerial, name }
 // rate, paid, method, amount, name, email, payment ID, mode, status, notes,
 // checked in, collected by, handed over, type].
 export async function seriesRegistrations(env, seriesKey, mode) {
-  const [rows] = await batchGet(env, CLASSES_SHEET_ID, ['Registrations!A2:S']);
+  const [rows] = await batchGet(env, classesSheetId(env), ['Registrations!A2:S']);
   const inSeries = (serial) => typeof serial === 'number' && seriesKeyOf(serial) === seriesKey;
   return rows
     .map((row, index) => ({ row, rowNumber: index + 2 }))
@@ -348,7 +348,7 @@ export async function seriesRegistrations(env, seriesKey, mode) {
 // With onlyPaymentId, just that payment's rows (the Stripe webhook).
 export async function fillMissingFees(env, mode, onlyPaymentId = null, feeOptions) {
   forgetCachedSheet();
-  const [rows] = await batchGet(env, CLASSES_SHEET_ID, ['Registrations!A2:S']);
+  const [rows] = await batchGet(env, classesSheetId(env), ['Registrations!A2:S']);
   const byPayment = new Map(); // payment ID → [{ rowNumber, amount }]
   rows.forEach((row, index) => {
     const paymentId = String(row[9] ?? '').trim();
@@ -370,7 +370,7 @@ export async function fillMissingFees(env, mode, onlyPaymentId = null, feeOption
       updates.push({ range: `Registrations!R${rowNumber}:S${rowNumber}`, values: [[fees[i], cents(amount - fees[i])]] })
     );
   }
-  if (updates.length) await batchUpdate(env, CLASSES_SHEET_ID, updates);
+  if (updates.length) await batchUpdate(env, classesSheetId(env), updates);
   return { filled: updates.length, missing: [...byPayment.values()].flat().length - updates.length, error: lastFeeError };
 }
 
