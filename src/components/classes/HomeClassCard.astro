@@ -1,20 +1,26 @@
 ---
-// The homepage class card: kept short on purpose. When the next Balboa 1
-// starts and one button to /classes; the details live on /classes.
+// The homepage class card: kept short on purpose. Lists up to two series that
+// are open for sign-up, each linking to its card on /classes; details live there.
 import { shortDay, timeRange } from '../../lib/classes/model.js';
 
-const { classes } = Astro.props;
-const series = classes.featured;
-const first = series.weeks[0];
-const when = series.started ? `Started ${shortDay(series.firstClass)}` : `Starts ${shortDay(series.firstClass)}`;
+const { classes, asof = null } = Astro.props;
+const list = classes.openSeries.slice(0, 2);
+const first = list[0].weeks[0];
+const href = (s) => `/classes?series=${s.key}${asof ? `&asof=${asof}` : ''}#register`;
+const when = (s) => (s.started ? `Started ${shortDay(s.firstClass)}, join until ${shortDay(s.registrationClosesAt)}` : `Starts ${shortDay(s.firstClass)}`);
 ---
 <article class="class-card" aria-labelledby="class-card-title">
   <div class="class-card__body">
     <span class="class-card__eyebrow">Learn Balboa</span>
-    <h2 id="class-card-title">{series.title}</h2>
-    <span class="class-card__facts">{when} · {series.weeks.length} Wednesdays, {timeRange(first.startsAt, first.endsAt)} · No partner needed</span>
+    <h2 id="class-card-title">Beginner classes</h2>
+    <span class="class-card__facts">Wednesdays {timeRange(first.startsAt, first.endsAt)} · {list[0].weeks.length}-week series · No partner needed</span>
+    <ul class="class-card__list">
+      {list.map((s) => (
+        <li><a href={href(s)}><strong>{s.title}</strong><span>{when(s)}{s.level === 1 && <em> · New? Start here</em>}</span></a></li>
+      ))}
+    </ul>
   </div>
-  <a class="class-card__button" href="/classes">See classes</a>
+  <a class="class-card__button" href={asof ? `/classes?asof=${asof}` : '/classes'}>See classes</a>
 </article>
 
 <style>
@@ -73,6 +79,46 @@ const when = series.started ? `Started ${shortDay(series.firstClass)}` : `Starts
 
 
 
+
+  .class-card__list {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0.85rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .class-card__list a {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.6rem;
+    align-items: baseline;
+    padding: 0.55rem 0.8rem;
+    color: var(--ink);
+    text-decoration: none;
+    background: rgba(255, 255, 255, 0.5);
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+  }
+
+  .class-card__list a:hover {
+    border-color: var(--burgundy);
+  }
+
+  .class-card__list strong {
+    color: var(--burgundy);
+  }
+
+  .class-card__list em {
+    color: var(--burgundy);
+    font-style: normal;
+    font-weight: 700;
+  }
+
+  .class-card__list span {
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
 
   .class-card__button {
     display: inline-flex;

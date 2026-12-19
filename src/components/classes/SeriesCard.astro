@@ -1,0 +1,117 @@
+---
+// One compact card per series on /classes: what it is, when, who teaches,
+// the price, and a Register button that opens the full form for it.
+import { RATES } from '../../lib/classes/config.js';
+import { money, shortDay, timeRange } from '../../lib/classes/model.js';
+
+interface Props { series: any; href: string; teachers: { name: string }[] }
+const { series, href, teachers } = Astro.props;
+const monthDay = (d) => shortDay(d).replace(/^\w+, /, '');
+const first = series.weeks[0];
+const last = series.weeks[series.weeks.length - 1];
+const bundle = series.bundle?.available ? series.bundle : null;
+const full = series.spotsLeft.Lead <= 0 && series.spotsLeft.Follow <= 0;
+const chip = series.started
+  ? `Started · join until ${monthDay(series.registrationClosesAt)}`
+  : series.pricing === 'door'
+    ? 'Door prices now'
+    : 'Registration open';
+const names = teachers.map((t) => t.name.split(' ')[0]);
+const teacherLine = names.length === 0 ? '' : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
+---
+<article class:list={['series-card', { 'series-card--level2': series.level === 2 }]} id={`series-${series.key}`}>
+  <span class:list={['series-card__chip', { door: series.pricing === 'door' }]}>{full ? 'Full · waitlist' : chip}</span>
+  <h3>{series.title}</h3>
+  <p class="series-card__when">Wednesdays {timeRange(first.startsAt, first.endsAt)} · {monthDay(series.firstClass)} – {monthDay(last.startsAt)}</p>
+  {teacherLine && <p class="series-card__who">With {teacherLine}</p>}
+  {series.level === 1 && <p class="series-card__start">New to Balboa? Start here.</p>}
+  {series.level === 2 && <p class="series-card__who">After Balboa 1, or if you know its material</p>}
+  <p class="series-card__price">
+    {RATES.map((rate, i) => <>{i > 0 && ' · '}<strong>{money(series.prices[rate])}</strong> {rate.toLowerCase()}</>)}
+    {bundle && <span class="series-card__bundle"> · or {money(bundle.prices.Regular)} with Balboa 2 (bundle)</span>}
+  </p>
+  <a class="series-card__button" href={href}>{full ? 'Join the waitlist' : 'Register'}</a>
+</article>
+
+<style>
+  .series-card {
+    box-sizing: border-box;
+    display: grid;
+    gap: 0.25rem;
+    padding: 1rem 1.1rem 1.1rem;
+    background: var(--paper-light);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--burgundy);
+    border-radius: 0.4rem;
+    box-shadow: var(--shadow);
+  }
+
+  .series-card--level2 {
+    border-top-color: var(--brass);
+  }
+
+  .series-card__chip {
+    justify-self: start;
+    padding: 0.15rem 0.55rem;
+    color: #3e4a42;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    background: rgba(100, 116, 105, 0.14);
+    border-radius: 999px;
+  }
+
+  .series-card__chip.door {
+    color: #7a5a1f;
+    background: rgba(189, 145, 69, 0.2);
+  }
+
+  .series-card h3 {
+    margin: 0.3rem 0 0;
+    color: var(--burgundy-dark);
+    font-size: 1.35rem;
+    line-height: 1.15;
+  }
+
+  .series-card p {
+    margin: 0;
+  }
+
+  .series-card__when {
+    color: var(--ink);
+  }
+
+  .series-card__who,
+  .series-card__bundle {
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  .series-card__start {
+    color: var(--burgundy);
+    font-weight: 700;
+  }
+
+  .series-card__price {
+    margin-top: 0.35rem !important;
+  }
+
+  .series-card__button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 0.7rem;
+    padding: 0.7rem 1rem;
+    color: var(--paper-light);
+    font-weight: 700;
+    text-decoration: none;
+    background: var(--burgundy);
+    border-radius: 0.3rem;
+  }
+
+  .series-card__button:hover {
+    color: var(--paper-light);
+    background: var(--burgundy-dark);
+  }
+</style>
