@@ -8,6 +8,9 @@
 //   GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET  (Google Cloud OAuth client
 //     "nycbalboa website", redirect URI https://nycbalboa.com/api/auth/google/callback)
 //   SESSION_SECRET  (any long random string; changing it signs everyone out)
+//   PREVIEW_ADMIN_PASSWORD  (preview builds only, see previewSignInConfigured)
+
+import { isPreview } from './classes/config.js';
 
 export const SESSION_COOKIE = 'nycb_session';
 export const STATE_COOKIE = 'nycb_signin_state';
@@ -16,8 +19,28 @@ const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const encoder = new TextEncoder();
 
-export function authConfigured(env) {
+export function googleConfigured(env) {
   return Boolean(env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET && env.SESSION_SECRET);
+}
+
+// Preview builds can't use Google sign-in: Google needs every sign-in address
+// registered in advance, and each preview has its own address. So on a preview
+// (and only there) organizers sign in with an email from the TEST sheet's
+// "Door access" tab plus a shared password, the PREVIEW_ADMIN_PASSWORD secret
+// on the Worker's Previews Base. Previews only ever see test data.
+export function previewSignInConfigured(env) {
+  return isPreview(env) && Boolean(env.PREVIEW_ADMIN_PASSWORD && env.SESSION_SECRET);
+}
+
+export function authConfigured(env) {
+  return googleConfigured(env) || previewSignInConfigured(env);
+}
+
+export async function previewPasswordMatches(env, password) {
+  if (!previewSignInConfigured(env)) return false;
+  // Compare HMACs so the check takes the same time whatever was typed.
+  const [a, b] = await Promise.all([hmac(env.SESSION_SECRET, String(password ?? '')), hmac(env.SESSION_SECRET, env.PREVIEW_ADMIN_PASSWORD)]);
+  return sameString(a, b);
 }
 
 // ── small helpers ───────────────────────────────────────────────────────────
