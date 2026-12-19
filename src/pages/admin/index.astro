@@ -5,7 +5,7 @@
 export const prerender = false;
 
 import Layout from '../../layouts/Layout.astro';
-import { authConfigured, signOut } from '../../lib/auth.js';
+import { authConfigured, previewSignInConfigured, signOut } from '../../lib/auth.js';
 import { getDoorAccess } from '../../lib/classes/door-auth.js';
 import { getEnv } from '../../lib/classes/env.js';
 
@@ -20,6 +20,7 @@ if (params.has('signout')) {
 }
 
 const configured = authConfigured(env);
+const previewSignIn = previewSignInConfigured(env);
 let person = null;
 let signedInEmail = null;
 let accessError = false;
@@ -36,6 +37,7 @@ if (person) return Astro.redirect('/admin/desk', 303);
 
 const problems = {
   signin: 'Google sign-in didn’t finish. Please try again.',
+  'preview-password': 'That email or password didn’t work.',
   'not-allowed': 'That Google account isn’t on the organizer list. Ask an organizer to add it to the “Door access” tab of the classes sheet, or sign in with a different account.',
 };
 const problem = problems[params.get('problem') ?? ''];
@@ -55,8 +57,19 @@ const problem = problems[params.get('problem') ?? ''];
         {problem && <p class="message message--problem" role="alert">{problem}</p>}
         {accessError && <p class="message message--problem">Couldn’t check the organizer list. Try again in a minute.</p>}
         {notOnList && <p class="message message--problem" role="alert">{signedInEmail} isn’t on the organizer list.</p>}
-        <p>Sign in with a Google account that’s on the classes sheet’s “Door access” tab.</p>
-        <a class="button" href="/api/auth/google/signin?next=/admin/desk">{notOnList ? 'Use a different Google account' : 'Sign in with Google'}</a>
+        {previewSignIn ? (
+          <form class="preview-signin" method="post" action="/api/auth/preview-signin">
+            <p><strong>Preview site.</strong> Test data only. Sign in with an email on the TEST sheet’s “Door access” tab and the preview password.</p>
+            <label>Email <input type="email" name="email" autocomplete="email" required /></label>
+            <label>Preview password <input type="password" name="password" autocomplete="current-password" required /></label>
+            <button class="button" type="submit">Sign in</button>
+          </form>
+        ) : (
+          <>
+            <p>Sign in with a Google account that’s on the classes sheet’s “Door access” tab.</p>
+            <a class="button" href="/api/auth/google/signin?next=/admin/desk">{notOnList ? 'Use a different Google account' : 'Sign in with Google'}</a>
+          </>
+        )}
         <p class="fine">This phone stays signed in for 30 days. <a href="/privacy">Privacy</a></p>
       </div>
     )}
@@ -129,6 +142,32 @@ const problem = problems[params.get('problem') ?? ''];
   .button:hover {
     color: var(--paper-light);
     background: var(--burgundy-dark);
+  }
+
+  .preview-signin {
+    display: grid;
+    gap: 0.8rem;
+  }
+
+  .preview-signin label {
+    display: grid;
+    gap: 0.3rem;
+    font-weight: 700;
+  }
+
+  .preview-signin input {
+    padding: 0.7rem;
+    font: inherit;
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+  }
+
+  button.button {
+    width: 100%;
+    border: 0;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
   }
 
   .fine {
