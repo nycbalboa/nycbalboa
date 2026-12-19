@@ -4,7 +4,7 @@
 
 import { batchGet } from '../google-sheets.js';
 import { stripeMode } from '../stripe.js';
-import { classesSheetId, RATES, ROLES, TIME_ZONE } from './config.js';
+import { classesSheetId, isPreview, RATES, ROLES, TIME_ZONE } from './config.js';
 
 const SHEETS_EPOCH = Date.UTC(1899, 11, 30);
 
@@ -43,6 +43,16 @@ export function zonedTime({ year, month, day, hour = 0, minute = 0 }, timeZone =
   const guess = Date.UTC(year, month - 1, day, hour, minute);
   const first = guess - offsetMs(new Date(guess), timeZone);
   return new Date(guess - offsetMs(new Date(first), timeZone));
+}
+
+// The time a page shows the classes as of. On preview builds only,
+// ?asof=YYYY-MM-DD shows that day at noon in New York (e.g. to check how
+// /classes looks once a series is underway). The live site ignores it.
+export function pageNow(env, url) {
+  const asof = isPreview(env) ? url.searchParams.get('asof') ?? '' : '';
+  const m = asof.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return { now: new Date(), asof: null };
+  return { now: zonedTime({ year: +m[1], month: +m[2], day: +m[3], hour: 12 }), asof };
 }
 
 export function formatDate(date, options) {
@@ -339,14 +349,17 @@ export function buildClasses(
   const openSeries = series.filter((s) => s.isOpen);
   const nextLevel1 = series.find((s) => s.level === 1 && !s.started) ?? null;
   const running = series.find((s) => s.running) ?? null;
+  // A Balboa 1 that has started but still takes sign-ups (until week 2).
+  const lateJoin = series.find((s) => s.level === 1 && s.started && s.isOpen) ?? null;
   return {
     settings,
     curriculum,
     series,
     openSeries,
-    // What the homepage and /classes lead with: the next Balboa 1 if it's open,
+    // What the homepage and /classes lead with: a Balboa 1 that's underway but
+    // can still be joined (week 1), then the next Balboa 1 if it's open,
     // otherwise whatever is open soonest.
-    featured: (nextLevel1?.isOpen ? nextLevel1 : null) ?? openSeries[0] ?? null,
+    featured: lateJoin ?? (nextLevel1?.isOpen ? nextLevel1 : null) ?? openSeries[0] ?? null,
     nextLevel1,
     running,
     mode,
@@ -427,7 +440,7 @@ export async function loadClasses(env, { now = new Date(), cached = false } = {}
   const readFresh = () => batchGet(env, classesSheetId(env), SHEET_RANGES);
   const raw =
     env.CLASSES_SAMPLE_DATA === 'true'
-      ? (await import('./sample-data.js')).sampleSheet(now)
+      ? (await import('./sample-data.js')).sampleSheet() // anchored to the real today, so ?asof moves the view, not the data
       : cached
         ? await readSheetCached(env, readFresh)
         : await readFresh();
