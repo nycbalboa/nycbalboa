@@ -1,1 +1,0 @@
-Build check after moving the repo to github.com/nycbalboa (Dec 19 2026). Safe to delete.
