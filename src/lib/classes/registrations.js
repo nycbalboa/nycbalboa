@@ -69,7 +69,7 @@ async function findPaymentRows(env, paymentId) {
 // A Balboa 1 + 2 bundle adds a row to each series (half the amount on each),
 // so it counts in both series' leads and follows.
 export async function recordStripeRegistration(env, session) {
-  forgetCachedSheet();
+  await forgetCachedSheet(env);
   if (session.payment_status !== 'paid') return { recorded: false, reason: 'unpaid' };
 
   const meta = session.metadata || {};
@@ -125,6 +125,7 @@ export async function recordStripeRegistration(env, session) {
     ]);
     rows.push(appendedRow(reply));
   }
+  await forgetCachedSheet(env);
   // For the welcome email, which the caller sends after it has responded.
   const welcome = {
     email: session.customer_details?.email || '',
@@ -144,10 +145,11 @@ export async function recordStripeRegistration(env, session) {
 // A full refund frees the spot (both spots, for a bundle): the counts only
 // include rows marked Paid.
 export async function markRefunded(env, paymentId) {
-  forgetCachedSheet();
+  await forgetCachedSheet(env);
   const rows = await findPaymentRows(env, String(paymentId));
   if (rows.length === 0) return false;
   await batchUpdate(env, classesSheetId(env), rows.map((row) => ({ range: `Registrations!L${row}`, values: [['Refunded']] })));
+  await forgetCachedSheet(env);
   return true;
 }
 
@@ -174,7 +176,7 @@ export const HAND_OVER_METHODS = ['Cash', 'Other'];
 // whole series (type "Series"), or one class (type "Drop-in", which doesn't
 // take a spot).
 export async function addDoorRegistration(env, { seriesKey, partnerKey = null, type = 'Series', role, rate, method, amount, name, email, notes, mode, addedBy, checkIn = false, receivesMoney = false, waiverVersion = '', announcements = false }) {
-  forgetCachedSheet();
+  await forgetCachedSheet(env);
   const today = timestamp().split(' ')[0];
   const handedOver = !HAND_OVER_METHODS.includes(method)
     ? `Not needed (${method})`
@@ -217,6 +219,7 @@ export async function addDoorRegistration(env, { seriesKey, partnerKey = null, t
     ]);
     rows.push(appendedRow(reply));
   }
+  await forgetCachedSheet(env);
   return { rows: rows.filter(Boolean), seriesKeys: keys };
 }
 
@@ -347,7 +350,7 @@ export async function seriesRegistrations(env, seriesKey, mode) {
 // hadn't settled when they were recorded. A bundle's fee is split like its amount.
 // With onlyPaymentId, just that payment's rows (the Stripe webhook).
 export async function fillMissingFees(env, mode, onlyPaymentId = null, feeOptions) {
-  forgetCachedSheet();
+  await forgetCachedSheet(env);
   const [rows] = await batchGet(env, classesSheetId(env), ['Registrations!A2:S']);
   const byPayment = new Map(); // payment ID → [{ rowNumber, amount }]
   rows.forEach((row, index) => {

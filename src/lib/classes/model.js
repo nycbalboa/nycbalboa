@@ -377,6 +377,11 @@ const STALE_IF_ERROR_SECONDS = 600; // if Google is unreachable, reuse a read up
 const EDGE_CACHE_KEY = 'https://nycbalboa.com/__internal/classes-sheet-cache'; // + ?sheet=<id>, so a preview's test sheet never mixes with the live one
 let memory = null; // { raw, at }
 let inflight = null;
+// Bumped whenever the site writes to the sheet, so a read that started before
+// the write isn't saved as the cached copy when it finishes.
+let generation = 0;
+
+const edgeKeyFor = (sheetId) => `${EDGE_CACHE_KEY}?sheet=${encodeURIComponent(sheetId)}`;
 
 function edgeCache() {
   return typeof caches !== 'undefined' && caches.default ? caches.default : null;
@@ -384,7 +389,7 @@ function edgeCache() {
 
 async function readSheetCached(env, readFresh) {
   const sheetId = classesSheetId(env);
-  const edgeKey = `${EDGE_CACHE_KEY}?sheet=${encodeURIComponent(sheetId)}`;
+  const edgeKey = edgeKeyFor(sheetId);
   const now = Date.now();
   if (memory && memory.sheetId === sheetId && now - memory.at < CACHE_SECONDS * 1000) return memory.raw;
 
@@ -406,8 +411,10 @@ async function readSheetCached(env, readFresh) {
 
   // One read at a time per instance, however many visitors arrive at once.
   inflight ??= (async () => {
+    const startedAt = generation;
     try {
       const raw = await readFresh();
+      if (startedAt !== generation) return raw; // the sheet changed meanwhile: use it, don't cache it
       memory = { raw, at: Date.now(), sheetId };
       if (edge) {
         const body = JSON.stringify(memory);
@@ -429,9 +436,19 @@ async function readSheetCached(env, readFresh) {
   return inflight;
 }
 
-// After the site itself writes to the sheet, don't keep serving the old copy here.
-export function forgetCachedSheet() {
+// After the site itself writes to the sheet, stop serving the old copy: drop
+// this instance's copy and Cloudflare's shared one (in this data center), so
+// the next visit reads fresh counts.
+export async function forgetCachedSheet(env) {
   memory = null;
+  generation += 1;
+  const edge = edgeCache();
+  if (!edge || !env) return;
+  try {
+    await edge.delete(edgeKeyFor(classesSheetId(env)));
+  } catch {
+    // At worst the old copy expires within a minute.
+  }
 }
 
 // cached: true for busy public pages; leave it off where counts must be exact
