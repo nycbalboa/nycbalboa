@@ -1,8 +1,10 @@
-name: Sync calendar (YSBD + Thursday practice)
+name: Sync calendar (YSBD + weekly practice + beginner classes)
 
-# Daily: scrapes YSBD Balboa classes/workshops/parties AND reads the Thursday
-# Practice sheet, reconciling both into the Google Calendar.
-# See scripts/sync-calendar.mjs, scripts/sync-thursday.mjs, and GitHub issue #17.
+# Daily: scrapes YSBD Balboa classes/workshops/parties, reads the Thursday
+# Practice sheet, and reads the beginner classes (Series tab of the live website
+# database sheet), reconciling all three into the Google Calendar.
+# See scripts/sync-calendar.mjs, scripts/sync-thursday.mjs, scripts/sync-classes.mjs,
+# and GitHub issue #17.
 #
 # GO-LIVE SWITCH: runs are DRY-RUN until the repo variable YSBD_SYNC_APPLY is
 # set to 'true' (Settings → Secrets and variables → Actions → Variables). This
@@ -40,3 +42,9 @@ jobs:
           CALENDAR_ID: ${{ secrets.CALENDAR_ID }}
         run: |
           node scripts/sync-thursday.mjs ${{ (vars.YSBD_SYNC_APPLY == 'true' || inputs.apply) && '--apply' || '' }}
+      - name: Sync beginner classes
+        env:
+          GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_KEY }}
+          CALENDAR_ID: ${{ secrets.CALENDAR_ID }}
+        run: |
+          node scripts/sync-classes.mjs ${{ (vars.YSBD_SYNC_APPLY == 'true' || inputs.apply) && '--apply' || '' }}
