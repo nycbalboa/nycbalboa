@@ -24,6 +24,7 @@ const teacherLine = names.length === 0 ? '' : names.length === 1 ? names[0] : `$
   <h3>{series.title}</h3>
   <p class="series-card__when">Wednesdays {timeRange(first.startsAt, first.endsAt)} · {monthDay(series.firstClass)} – {monthDay(last.startsAt)}</p>
   {teacherLine && <p class="series-card__who">With {teacherLine}</p>}
+  {series.level === 1 && <p class="series-card__start">New to Balboa? Start here.</p>}
   {series.level === 2 && <p class="series-card__who">After Balboa 1, or if you know its material</p>}
   <p class="series-card__price">
     {RATES.map((rate, i) => <>{i > 0 && ' · '}<strong>{money(series.prices[rate])}</strong> {rate.toLowerCase()}</>)}
@@ -85,6 +86,11 @@ const teacherLine = names.length === 0 ? '' : names.length === 1 ? names[0] : `$
   .series-card__bundle {
     color: var(--muted);
     font-size: 0.92rem;
+  }
+
+  .series-card__start {
+    color: var(--burgundy);
+    font-weight: 700;
   }
 
   .series-card__price {

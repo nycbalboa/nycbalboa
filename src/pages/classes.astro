@@ -155,13 +155,13 @@ try {
 
   {organizer && <div class="organizer-menu"><AdminNav person={organizer} seriesKey={series?.key ?? classes?.featured?.key} /></div>}
 
-  {!series && problem && <p class="message message--problem" role="alert">{problem}</p>}
+  {!series && problem && <div class="message message--problem" role="alert">{problem}</div>}
 
   {closedRunning && closedRunning.key !== series?.key && (
-    <p class="running-line">
+    <div class="running-line">
       <span class="status-chip closed">In progress</span>
       {closedRunning.title}, week {closedRunning.currentWeek} of {closedRunning.weeks.length}. Registration is closed. <a href={seriesHref(closedRunning.key)}>See its weeks</a>
-    </p>
+    </div>
   )}
 
   {cardsBefore.length > 0 && (
@@ -569,6 +569,11 @@ try {
   .running-line {
     margin: 0 0 1.25rem;
     color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .running-line a {
+    color: var(--burgundy);
   }
 
   .running-line .status-chip {

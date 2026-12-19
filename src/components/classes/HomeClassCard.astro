@@ -16,7 +16,7 @@ const when = (s) => (s.started ? `Started ${shortDay(s.firstClass)}, join until 
     <span class="class-card__facts">Wednesdays {timeRange(first.startsAt, first.endsAt)} · {list[0].weeks.length}-week series · No partner needed</span>
     <ul class="class-card__list">
       {list.map((s) => (
-        <li><a href={href(s)}><strong>{s.title}</strong><span>{when(s)}</span></a></li>
+        <li><a href={href(s)}><strong>{s.title}</strong><span>{when(s)}{s.level === 1 && <em> · New? Start here</em>}</span></a></li>
       ))}
     </ul>
   </div>
@@ -107,6 +107,12 @@ const when = (s) => (s.started ? `Started ${shortDay(s.firstClass)}, join until 
 
   .class-card__list strong {
     color: var(--burgundy);
+  }
+
+  .class-card__list em {
+    color: var(--burgundy);
+    font-style: normal;
+    font-weight: 700;
   }
 
   .class-card__list span {
