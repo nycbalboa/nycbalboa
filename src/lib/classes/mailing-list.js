@@ -5,7 +5,7 @@
 // Registrations column V ("Email list") records the choice.
 
 import { batchUpdate, safeCell } from '../google-sheets.js';
-import { CLASSES_SHEET_ID, TIME_ZONE } from './config.js';
+import { classesSheetId, isPreview, TIME_ZONE } from './config.js';
 import { inBackground, sendWelcomeEmail } from './welcome-email.js';
 
 const RESEND = 'https://api.resend.com';
@@ -40,7 +40,10 @@ const today = () => new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, mont
 async function addIfAsked(env, { announcements, email, name, rows = [] }) {
   if (!announcements || !email) return;
   let note;
-  try {
+  if (isPreview(env)) {
+    // Test sign-ups on a preview build never join the real announcements list.
+    note = 'Yes (preview site, not added)';
+  } else try {
     await addToList(env, { email: String(email).trim(), name });
     note = `Yes, added ${today()}`;
   } catch (error) {
@@ -48,7 +51,7 @@ async function addIfAsked(env, { announcements, email, name, rows = [] }) {
     note = safeCell(`Yes, but not added yet (${String(error?.message || error).slice(0, 100)})`);
   }
   if (rows.length) {
-    await batchUpdate(env, CLASSES_SHEET_ID, rows.map((row) => ({ range: `Registrations!V${row}`, values: [[note]] }))).catch((error) =>
+    await batchUpdate(env, classesSheetId(env), rows.map((row) => ({ range: `Registrations!V${row}`, values: [[note]] }))).catch((error) =>
       console.error('could not note the email list in the sheet', error)
     );
   }

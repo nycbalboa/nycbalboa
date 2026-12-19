@@ -7,7 +7,7 @@
 
 import { compiledContent, rawContent } from '../../content/welcome-email.md';
 import { batchUpdate, safeCell } from '../google-sheets.js';
-import { CLASSES_SHEET_ID, CONTACT_EMAIL, TIME_ZONE, WELCOME_BCC_EMAIL } from './config.js';
+import { classesSheetId, CONTACT_EMAIL, isPreview, TIME_ZONE, WELCOME_BCC_EMAIL } from './config.js';
 import { formatDate, loadClasses, timeRange } from './model.js';
 
 const FROM = `NYC Balboa <${CONTACT_EMAIL}>`;
@@ -141,7 +141,7 @@ export async function sendWelcomeEmail(env, { email, name, role, rate, seriesKey
     const series = seriesKeys.map((key) => classes.series.find((s) => s.key === key)).filter(Boolean);
     if (series.length !== seriesKeys.length) throw new Error(`series not found: ${seriesKeys.join(', ')}`);
     const message = buildWelcomeEmail({ name, role, rate, series, settings: classes.settings, online, testMode: classes.mode !== 'live' });
-    const result = await sendEmail(env, { to: String(email).trim(), bcc: WELCOME_BCC_EMAIL, ...message, idempotencyKey });
+    const result = await sendEmail(env, { to: String(email).trim(), bcc: isPreview(env) ? undefined : WELCOME_BCC_EMAIL, ...message, idempotencyKey });
     if (!result.duplicate) note = `Sent ${stamp()}`;
     return result;
   } catch (error) {
@@ -150,7 +150,7 @@ export async function sendWelcomeEmail(env, { email, name, role, rate, seriesKey
     return { sent: false, reason: String(error?.message || error) };
   } finally {
     if (note && rows.length) {
-      await batchUpdate(env, CLASSES_SHEET_ID, rows.map((row) => ({ range: `Registrations!U${row}`, values: [[note]] }))).catch((error) =>
+      await batchUpdate(env, classesSheetId(env), rows.map((row) => ({ range: `Registrations!U${row}`, values: [[note]] }))).catch((error) =>
         console.error('could not note the welcome email in the sheet', error)
       );
     }

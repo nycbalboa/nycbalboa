@@ -9,6 +9,7 @@ import { getEnv } from '../../lib/classes/env.js';
 import { fillMissingFees, markRefunded, recordStripeRegistration } from '../../lib/classes/registrations.js';
 import { verifyWebhook } from '../../lib/stripe.js';
 import { afterRegistration } from '../../lib/classes/mailing-list.js';
+import { isPreview } from '../../lib/classes/config.js';
 
 export const prerender = false;
 
@@ -26,6 +27,12 @@ export async function POST({ request, locals }) {
 
   try {
     const object = event.data?.object;
+    // A preview build's test payment belongs to its test sheet (its thanks page
+    // records it there); the live site ignores it, and a preview ignores real ones.
+    const fromPreview = object?.metadata?.site === 'preview';
+    if (event.type.startsWith('checkout.session.') && fromPreview !== isPreview(env)) {
+      return Response.json({ ok: true, ignored: 'other site' });
+    }
     if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
       const { welcome, ...result } = await recordStripeRegistration(env, object);
       // Whichever of this webhook and the thanks page adds the rows sends the

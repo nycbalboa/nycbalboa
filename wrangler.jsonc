@@ -22,5 +22,29 @@
       "database_id": "41ffdbcc-dd84-4028-9eca-75c9ef30c939",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // Preview builds (every branch except main, via Cloudflare Worker Previews).
+  // Previews don't inherit anything above, so they never see the live data:
+  // they get a test copy of the Google Sheet, a separate D1 database, and only
+  // the secrets set under the Worker's Settings → "Previews Base" (use Stripe
+  // TEST keys there). The code also refuses to use the live sheet or a live
+  // Stripe key when SITE_ENV is "preview" (src/lib/classes/config.js).
+  "previews": {
+    "vars": {
+      "SITE_ENV": "preview",
+      // "NYC Balboa Website Database (TEST, used by preview builds only)"
+      "CLASSES_SHEET_ID": "1WxH9FnmIxDlWT0P394ORzDxQ7x2ESkHRb78xZApTUiM"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "nycbalboa-preview",
+        "database_id": "a9fc7b3a-85fd-4955-af51-c21dd92df42f",
+        "migrations_dir": "migrations"
+      }
+    ],
+    "observability": {
+      "enabled": true
+    }
+  }
 }

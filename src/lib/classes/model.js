@@ -4,7 +4,7 @@
 
 import { batchGet } from '../google-sheets.js';
 import { stripeMode } from '../stripe.js';
-import { CLASSES_SHEET_ID, RATES, ROLES, TIME_ZONE } from './config.js';
+import { classesSheetId, RATES, ROLES, TIME_ZONE } from './config.js';
 
 const SHEETS_EPOCH = Date.UTC(1899, 11, 30);
 
@@ -361,7 +361,7 @@ export function buildClasses(
 // Cloudflare's cache (shared by instances in the same data center).
 const CACHE_SECONDS = 60;
 const STALE_IF_ERROR_SECONDS = 600; // if Google is unreachable, reuse a read up to 10 minutes old
-const EDGE_CACHE_KEY = 'https://nycbalboa.com/__internal/classes-sheet-cache';
+const EDGE_CACHE_KEY = 'https://nycbalboa.com/__internal/classes-sheet-cache'; // + ?sheet=<id>, so a preview's test sheet never mixes with the live one
 let memory = null; // { raw, at }
 let inflight = null;
 
@@ -370,17 +370,19 @@ function edgeCache() {
 }
 
 async function readSheetCached(env, readFresh) {
+  const sheetId = classesSheetId(env);
+  const edgeKey = `${EDGE_CACHE_KEY}?sheet=${encodeURIComponent(sheetId)}`;
   const now = Date.now();
-  if (memory && now - memory.at < CACHE_SECONDS * 1000) return memory.raw;
+  if (memory && memory.sheetId === sheetId && now - memory.at < CACHE_SECONDS * 1000) return memory.raw;
 
   const edge = edgeCache();
   if (edge) {
     try {
-      const hit = await edge.match(EDGE_CACHE_KEY);
+      const hit = await edge.match(edgeKey);
       if (hit) {
         const cached = await hit.json();
         if (now - cached.at < CACHE_SECONDS * 1000) {
-          memory = cached;
+          memory = { ...cached, sheetId };
           return cached.raw;
         }
       }
@@ -393,16 +395,16 @@ async function readSheetCached(env, readFresh) {
   inflight ??= (async () => {
     try {
       const raw = await readFresh();
-      memory = { raw, at: Date.now() };
+      memory = { raw, at: Date.now(), sheetId };
       if (edge) {
         const body = JSON.stringify(memory);
         await edge
-          .put(EDGE_CACHE_KEY, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${CACHE_SECONDS}` } }))
+          .put(edgeKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${CACHE_SECONDS}` } }))
           .catch(() => {});
       }
       return raw;
     } catch (error) {
-      if (memory && Date.now() - memory.at < STALE_IF_ERROR_SECONDS * 1000) {
+      if (memory && memory.sheetId === sheetId && Date.now() - memory.at < STALE_IF_ERROR_SECONDS * 1000) {
         console.warn('classes sheet read failed; using a recent copy', error);
         return memory.raw;
       }
@@ -422,7 +424,7 @@ export function forgetCachedSheet() {
 // cached: true for busy public pages; leave it off where counts must be exact
 // (checkout, organizer pages).
 export async function loadClasses(env, { now = new Date(), cached = false } = {}) {
-  const readFresh = () => batchGet(env, CLASSES_SHEET_ID, SHEET_RANGES);
+  const readFresh = () => batchGet(env, classesSheetId(env), SHEET_RANGES);
   const raw =
     env.CLASSES_SAMPLE_DATA === 'true'
       ? (await import('./sample-data.js')).sampleSheet(now)
