@@ -592,7 +592,7 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
           <a href="/learn" aria-current={isActive('/learn') ? 'page' : undefined}>Learn</a>
           <a href="/calendar" aria-current={isActive('/calendar') ? 'page' : undefined}>Calendar</a>
           <a href="/resources" aria-current={isActive('/resources') ? 'page' : undefined}>Resources</a>
-          <a href="#contact">Contact</a>
+          <a href="/contact" aria-current={isActive('/contact') ? 'page' : undefined}>Contact</a>
         </nav>
         <a href="/classes" class="classes-pill" aria-current={isActive('/classes') ? 'page' : undefined}><span class="classes-pill__dot" aria-hidden="true"></span>Classes</a>
       </div>

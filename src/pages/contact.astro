@@ -1,0 +1,49 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { Content } from '../content/contact.md';
+---
+<Layout title="Contact — NYC Balboa">
+  <div class="contact">
+    <Content />
+  </div>
+</Layout>
+
+<style>
+  .contact :global(p),
+  .contact :global(ul) {
+    max-width: 44rem;
+  }
+
+  /* The email line: the second paragraph, shown as a card. */
+  .contact :global(h1 + p + p) {
+    width: fit-content;
+    max-width: 100%;
+    margin: 1.25rem 0 2rem;
+    padding: 1rem 1.35rem;
+    border: 1px solid rgba(189, 145, 69, 0.45);
+    border-radius: 0.85rem;
+    background: linear-gradient(135deg, #fffdf8, #f4e8d1);
+    box-shadow: 0 12px 28px rgba(57, 38, 30, 0.09);
+    font-size: 1.2rem;
+    overflow-wrap: anywhere;
+  }
+
+  .contact :global(a) {
+    color: var(--burgundy);
+    font-weight: 600;
+    text-decoration-color: rgba(131, 43, 66, 0.35);
+  }
+
+  .contact :global(a:hover) {
+    color: var(--burgundy-dark);
+    text-decoration-color: currentColor;
+  }
+
+  .contact :global(ul) {
+    padding-left: 1.2rem;
+  }
+
+  .contact :global(li) {
+    margin: 0.4rem 0;
+  }
+</style>

@@ -27,8 +27,4 @@ What is Slow Balboa? It’s more than Balboa danced slowly. **More resources com
 
 ## Connect
 
-| Find Us |
-|:--|
-| [NYC Balboa on Instagram](https://www.instagram.com/nycbalboa/) |
-| [Join the Discord](https://discord.com/channels/1511705637954785340/1511705638571479203) |
-| [NYC Balboa Club on Facebook](https://www.facebook.com/share/g/14idFKKWTvk/) |
+Find us on Instagram, Discord and Facebook, or email us: it's all on the [Contact page](/contact).
