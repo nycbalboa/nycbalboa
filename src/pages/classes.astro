@@ -9,6 +9,7 @@ import Layout from '../layouts/Layout.astro';
 import AdminNav from '../components/admin/AdminNav.astro';
 import FinancialHelp from '../components/classes/FinancialHelp.astro';
 import PriceCards from '../components/classes/PriceCards.astro';
+import SeriesCard from '../components/classes/SeriesCard.astro';
 import { Content } from '../content/classes.md';
 import { Content as RolesHelp } from '../content/classes-roles.md';
 import { Content as Balboa2Note } from '../content/classes-balboa2.md';
@@ -39,7 +40,14 @@ try {
 // Every series people can look at: open ones, plus one that's underway (its
 // registration has closed, but its dates, topics and teachers still show).
 const listedSeries = classes ? classes.series.filter((s) => s.status === 'Open' && !s.over) : [];
-const series = listedSeries.find((s) => s.key === params.get('series')) ?? classes?.featured ?? null;
+// Nothing is picked until someone taps Register on a card (or follows a link
+// with ?series=); then that card opens into the full series box and form.
+const series = listedSeries.find((s) => s.key === params.get('series')) ?? null;
+const openList = classes ? classes.openSeries : [];
+const cardsBefore = series ? openList.filter((s) => s.key < series.key) : openList;
+const cardsAfter = series ? openList.filter((s) => s.key > series.key) : [];
+// A series that's underway and no longer taking sign-ups gets one line, not a card.
+const closedRunning = classes?.running && !classes.running.isOpen ? classes.running : null;
 const seriesHref = (key) => `/classes?series=${key}${asof ? `&asof=${asof}` : ''}#register`;
 // For a closed series: the next open series of each level after it.
 const nextOpen =
@@ -72,9 +80,8 @@ const lastWeek = series?.weeks[series.weeks.length - 1];
 const LOW_SPOTS = 3;
 const spotsText = (left) => (left === 0 ? 'Full' : left <= LOW_SPOTS ? `${left} left` : '');
 const monthDay = (d) => shortDay(d).replace(/^\w+, /, '');
-const seriesTeachers = series
-  ? [...new Map(series.weeks.flatMap((w) => orderTeachers(w.teachers)).map((t) => [t.name, t])).values()]
-  : [];
+const teachersOf = (s) => [...new Map(s.weeks.flatMap((w) => orderTeachers(w.teachers)).map((t) => [t.name, t])).values()];
+const seriesTeachers = series ? teachersOf(series) : [];
 const onList = Astro.cookies.get(LIST_COOKIE)?.value === '1';
 const roleNoun = { Lead: 'lead', Follow: 'follow' };
 const rolePlural = { Lead: 'Leads', Follow: 'Follows' };
@@ -137,19 +144,31 @@ try {
   <header class="classes-head">
     <h1>Learn Balboa</h1>
     <p class="lede">Six-week beginner series on Wednesdays. No partner or experience needed to start with Balboa 1.</p>
-    {classes?.running && classes.running.key !== series?.key && (
-      <p class="head-now">Now running: <a href={seriesHref(classes.running.key)}>{classes.running.name}, week {classes.running.currentWeek} of {classes.running.weeks.length}</a>.</p>
-    )}
     {asof && <p class="asof-note">Preview: showing this page as of {longDay(now)}.</p>}
   </header>
 
-  {!series && (
+  {listedSeries.length === 0 && (
     <div class="notice">
       <p><strong>{loadError ? 'The class schedule is temporarily unavailable.' : 'The next series will be announced soon.'}</strong> Follow <a href="https://www.instagram.com/nycbalboa/" target="_blank" rel="noopener">@nycbalboa</a> for news, or come to <a href="/weekly-practice">Wednesday Practice</a>.</p>
     </div>
   )}
 
-  {organizer && <div class="organizer-menu"><AdminNav person={organizer} seriesKey={series?.key} /></div>}
+  {organizer && <div class="organizer-menu"><AdminNav person={organizer} seriesKey={series?.key ?? classes?.featured?.key} /></div>}
+
+  {!series && problem && <p class="message message--problem" role="alert">{problem}</p>}
+
+  {closedRunning && closedRunning.key !== series?.key && (
+    <p class="running-line">
+      <span class="status-chip closed">In progress</span>
+      {closedRunning.title}, week {closedRunning.currentWeek} of {closedRunning.weeks.length}. Registration is closed. <a href={seriesHref(closedRunning.key)}>See its weeks</a>
+    </p>
+  )}
+
+  {cardsBefore.length > 0 && (
+    <div class="series-cards">
+      {cardsBefore.map((s) => <SeriesCard series={s} href={seriesHref(s.key)} teachers={teachersOf(s)} />)}
+    </div>
+  )}
 
   {series && (
     <section class="series" id="register" aria-labelledby="series-title">
@@ -332,18 +351,10 @@ try {
     </section>
   )}
 
-  {series && listedSeries.length > 1 && (
-    <section class="series-switch" aria-labelledby="coming-up">
-      <h2 id="coming-up">All series</h2>
-      <nav class="series-tabs" aria-label="Choose a series">
-        {listedSeries.map((s) => (
-          <a href={seriesHref(s.key)} aria-current={s.key === series.key ? 'page' : undefined} class:list={{ closed: !s.isOpen }}>
-            <strong>{s.name}</strong>
-            <span>{s.isOpen ? (s.started ? `Started ${monthDay(s.firstClass)}` : `from ${monthDay(s.firstClass)}`) : s.running ? `In progress · week ${s.currentWeek} of ${s.weeks.length}` : 'Registration closed'}</span>
-          </a>
-        ))}
-      </nav>
-    </section>
+  {cardsAfter.length > 0 && (
+    <div class="series-cards series-cards--after">
+      {cardsAfter.map((s) => <SeriesCard series={s} href={seriesHref(s.key)} teachers={teachersOf(s)} />)}
+    </div>
   )}
 
   {classes && (
@@ -544,9 +555,24 @@ try {
     font-size: 0.9rem;
   }
 
-  .series-tabs a.closed {
-    background: transparent;
-    border-style: dashed;
+  .series-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 1rem;
+    margin: 0 0 1.5rem;
+  }
+
+  .series-cards--after {
+    margin-top: 1.5rem;
+  }
+
+  .running-line {
+    margin: 0 0 1.25rem;
+    color: var(--muted);
+  }
+
+  .running-line .status-chip {
+    margin: 0 0.4rem 0 0;
   }
 
   .asof-note {
@@ -924,50 +950,6 @@ try {
       border-right: 0;
     }
   }
-  .head-now {
-    margin: 0.75rem 0 0;
-    color: var(--muted);
-  }
-
-  .series-tabs {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9rem, 14rem));
-    gap: 0.5rem;
-    margin: 1rem 0 0;
-  }
-
-  @media (max-width: 760px) {
-    .series-tabs {
-      grid-template-columns: 1fr 1fr;
-    }
-  }
-
-  .series-tabs a {
-    display: flex;
-    flex-direction: column;
-    padding: 0.6rem 0.9rem;
-    color: var(--ink);
-    text-decoration: none;
-    background: rgba(255, 255, 255, 0.4);
-    border: 1px solid var(--border);
-    border-radius: 0.4rem;
-  }
-
-  .series-tabs a span {
-    color: var(--muted);
-    font-size: 0.85rem;
-  }
-
-  .series-tabs a[aria-current='page'] {
-    background: var(--paper-light);
-    border-color: var(--burgundy);
-    box-shadow: inset 0 -3px 0 var(--burgundy);
-  }
-
-  .series-tabs a[aria-current='page'] strong {
-    color: var(--burgundy);
-  }
-
   .visually-hidden {
     position: absolute;
     width: 1px;

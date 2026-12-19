@@ -30,11 +30,12 @@ export function sampleSheet(now = new Date()) {
   const wednesday = (weeksFromNow) => new Date(thisWednesday.getTime() + weeksFromNow * 7 * DAY);
 
   // Balboa 2 started two weeks ago; the next Balboa 1 starts after it ends,
-  // with one skipped week in the middle; then another Balboa 2.
+  // with one skipped week in the middle; then another Balboa 2 and Balboa 1.
   const series = [
     [serial(wednesday(-2)), 2, 'Open', '', '', '', ''],
     [serial(wednesday(4)), 1, 'Open', '', '', `${wednesday(6).getUTCMonth() + 1}/${wednesday(6).getUTCDate()}/${wednesday(6).getUTCFullYear()}`, 'Sample skip'],
     [serial(wednesday(11)), 2, 'Open', '', '', '', ''],
+    [serial(wednesday(18)), 1, 'Open', '', '', '', ''],
   ];
 
   const pairs = [

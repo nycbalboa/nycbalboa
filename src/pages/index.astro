@@ -9,9 +9,10 @@ import HomeClassCard from '../components/classes/HomeClassCard.astro';
 import { loadClasses, pageNow } from '../lib/classes/model.js';
 import { getEnv } from '../lib/classes/env.js';
 
+const previewDay = pageNow(getEnv(Astro.locals), Astro.url);
 const [{ events: calendarEvents, error: calendarError }, classes] = await Promise.all([
   getUpcomingEvents({ days: 60 }),
-  loadClasses(getEnv(Astro.locals), { cached: true, now: pageNow(getEnv(Astro.locals), Astro.url).now })
+  loadClasses(getEnv(Astro.locals), { cached: true, now: previewDay.now })
     .catch((error) => {
       console.error('homepage: could not load classes', error);
       return null;
@@ -100,7 +101,7 @@ const eventTime = (event) => {
       </div>
     </div>
     <div class="home-main">
-      {classes?.featured && <HomeClassCard classes={classes} />}
+      {classes?.featured && <HomeClassCard classes={classes} asof={previewDay.asof} />}
       {signups.length > 0 && <HomeYsbdCard events={signups} />}
       {/* The class card replaces homepage.md's first paragraph (its "New to
           Balboa?" line), which shows only when there's no class card. */}
