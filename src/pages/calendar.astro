@@ -209,7 +209,7 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
                           <a class="cal-register" href={event.signupUrl} target="_blank" rel="noopener">Register <span aria-hidden="true">→</span></a>
                         )}
                         {event.googleUrl && (
-                          <a class="cal-google" href={event.googleUrl} target="_blank" rel="noopener">View in Google Calendar</a>
+                          <a class="cal-google" href={event.googleUrl} target="_blank" rel="noopener">View in Google Calendar <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>
                         )}
                       </div>
                     )}
@@ -249,7 +249,7 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
           )}
           <div class="cal-dialog-actions">
             {event.signupUrl && <a class="cal-register" href={event.signupUrl} target="_blank" rel="noopener">Register <span aria-hidden="true">→</span></a>}
-            {event.googleUrl && <a class="cal-google" href={event.googleUrl} target="_blank" rel="noopener">View in Google Calendar</a>}
+            {event.googleUrl && <a class="cal-google" href={event.googleUrl} target="_blank" rel="noopener">View in Google Calendar <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>}
             <form method="dialog"><button class="cal-close">Close</button></form>
           </div>
         </dialog>
@@ -630,6 +630,20 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   .cal-links .cal-register {
     margin-top: 0;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .cal-google span[aria-hidden] {
+    display: inline-block;
+    text-decoration: none;
   }
 
   .cal-google {
