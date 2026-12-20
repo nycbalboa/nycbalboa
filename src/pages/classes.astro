@@ -44,10 +44,10 @@ const listedSeries = classes ? classes.series.filter((s) => s.status === 'Open' 
 // with ?series=); then that card opens into the full series box and form.
 const series = listedSeries.find((s) => s.key === params.get('series')) ?? null;
 const openList = classes ? classes.openSeries : [];
-// Until someone picks a series, the next one to sign up for (classes.featured:
-// usually the next Balboa 1) gets one big card; the other open series sit
-// below it, smaller.
-const featuredCard = !series && classes?.featured?.isOpen ? classes.featured : null;
+// Until someone picks a series, the next one to sign up for (the soonest open
+// series, which may be one underway that can still be joined) gets one big
+// card; the other open series sit below it, smaller.
+const featuredCard = !series ? openList[0] ?? null : null;
 const otherCards = featuredCard ? openList.filter((s) => s.key !== featuredCard.key) : [];
 const cardsBefore = series ? openList.filter((s) => s.key < series.key) : featuredCard ? [] : openList;
 const cardsAfter = series ? openList.filter((s) => s.key > series.key) : [];
