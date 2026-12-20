@@ -97,16 +97,17 @@ Beginner Balboa 1 and Beginner Balboa 2: 6-week series on Wednesdays that take t
 
 The Google Calendar is **auto-populated daily** from external sources, alongside events organizers add by hand. Lives in `scripts/` + a GitHub Actions cron. Full history & decisions: **GitHub issue #17**.
 
-- **Sources:** YSBD (You Should Be Dancing) class/workshop/party schedule, and a private Thursday Practice Google Sheet. Each reconciled into the same calendar.
+- **Sources:** YSBD (You Should Be Dancing) class/workshop/party schedule, a private Thursday Practice Google Sheet, and the beginner classes (Series/Weeks/Settings tabs of the live website database sheet). Each reconciled into the same calendar.
 - **`scripts/fetch-ysbd.mjs`** — scrapes YSBD's three MindBody/Healcode schedule widgets via the **JSONP** `load_markup` endpoint (the `.json` twin flakes with intermittent 500s — use JSONP). Keeps anything mentioning "balboa" in name OR description.
 - **`scripts/sync-calendar.mjs`** (YSBD) and **`scripts/sync-thursday.mjs`** (sheet) — reconcile insert/update/delete into the calendar.
+- **`scripts/sync-classes.mjs`** (beginner classes) — one event per upcoming class night ("Beginner Balboa 1 · week 3 of 6"), dates from `buildClasses()` in `src/lib/classes/model.js`, so skipped/cancelled weeks match `/classes`. Hidden or Cancelled series come off the calendar (future dates only). Organizers change classes in the sheet, never on the calendar; a hand-entered "Beginner Bal…" event on a class night makes the sync skip that night. Always reads the LIVE sheet; it runs only from GitHub Actions, so preview builds can't touch the calendar.
 - **Cancelling a practice:** keep the row's date in the sheet and write "Cancelled" in its Hosts (or More info) cell. The sync keeps the event but retitles it "CANCELLED – Balboa Practice". Deleting the row removes the event instead.
-- **Daily job:** `.github/workflows/ysbd-sync.yml`, cron 11:00 UTC, two steps (YSBD + Thursday). `.github/workflows/practice-dry-run.yml` is a manual read-only preview.
+- **Daily job:** `.github/workflows/ysbd-sync.yml`, cron 11:00 UTC, three steps (YSBD + Thursday + beginner classes). `.github/workflows/practice-dry-run.yml` is a manual read-only preview.
 - **Auth:** Google service account (`calendar-sync@nycbalboa-sync.iam.gserviceaccount.com`, "Make changes to events"); key + calendar id in GitHub Secrets (`GOOGLE_SERVICE_ACCOUNT_KEY`, `CALENDAR_ID`). `scripts/package.json` keeps `googleapis` OUT of the site build.
 
 **Safety invariants — do not break these:**
 - **Dry-run by default**; `--apply` writes. Live switch = repo variable `YSBD_SYNC_APPLY=true`.
-- Each source only touches its OWN events, tagged `extendedProperties.private.source` (`ysbd-sync` / `thursday-practice`). **Hand-entered events are never modified or deleted.**
+- Each source only touches its OWN events, tagged `extendedProperties.private.source` (`ysbd-sync` / `thursday-practice` / `beginner-classes`). **Hand-entered events are never modified or deleted.**
 - **Hand-entered dedup:** if a human already added a matching event, the sync skips creating its own.
 - Deterministic event IDs (hash of date|start|name) → idempotent, no duplicates.
 - A failed fetch/sheet-read is "unknown," never "empty" — the sync aborts rather than deleting on an outage.
