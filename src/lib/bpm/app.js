@@ -108,7 +108,6 @@ function renderLibrary() {
     const from = library.source === 'published' ? 'From the shared song list, updated' : 'Updated';
     el.innerHTML = `${counts}<br><span class="muted">${from} ${esc(when)}</span>`;
   }
-  $('#build').disabled = !library?.songs?.length;
   $('#publish-library').hidden = demo || !canPublish || !library?.songs?.length;
   updateRowInfo();
 }
@@ -442,6 +441,16 @@ $('#add-row').addEventListener('click', () => {
 
 $('#build').addEventListener('click', build);
 function build() {
+  // The button stays clickable without songs so it can say why nothing happens.
+  if (!library?.songs?.length) {
+    status(
+      $('#build-status'),
+      'No songs loaded on this phone or computer yet. Press Update from Spotify under Your songs first.',
+      'error',
+    );
+    $('#update-library').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
   const cat = catSelect.value;
   const rows = readRows().filter((r) => r.weight > 0);
   const minutes = Number($('#minutes').value) || 60;
