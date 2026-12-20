@@ -69,6 +69,11 @@ const describe = (text) =>
         line.split(URL_PATTERN).map((piece, i) => (i % 2 ? { url: piece } : { text: piece }))
       )
     );
+// Google's own page for one event: base64 of "<event id> <calendar id>".
+const googleEventUrl = (googleId) =>
+  googleId
+    ? `https://calendar.google.com/calendar/event?eid=${btoa(`${googleId} ${CALENDAR_ID}`).replace(/=+$/, '')}`
+    : null;
 const mapUrl = (location) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
 
 const items = events.map((event, index) => ({
@@ -79,6 +84,7 @@ const items = events.map((event, index) => ({
   when: dateLabel(event),
   chipTime: event.allDay ? '' : compactTime(event.start),
   details: describe(event.description),
+  googleUrl: googleEventUrl(event.googleId),
 }));
 
 const byDay = new Map();
@@ -197,8 +203,15 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
                       </div>
                       </details>
                     )}
-                    {event.signupUrl && (
-                      <a class="cal-register" href={event.signupUrl} target="_blank" rel="noopener">Register <span aria-hidden="true">→</span></a>
+                    {(event.signupUrl || event.googleUrl) && (
+                      <div class="cal-links">
+                        {event.signupUrl && (
+                          <a class="cal-register" href={event.signupUrl} target="_blank" rel="noopener">Register <span aria-hidden="true">→</span></a>
+                        )}
+                        {event.googleUrl && (
+                          <a class="cal-google" href={event.googleUrl} target="_blank" rel="noopener">View in Google Calendar</a>
+                        )}
+                      </div>
                     )}
                   </div>
                 </li>
@@ -236,6 +249,7 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
           )}
           <div class="cal-dialog-actions">
             {event.signupUrl && <a class="cal-register" href={event.signupUrl} target="_blank" rel="noopener">Register <span aria-hidden="true">→</span></a>}
+            {event.googleUrl && <a class="cal-google" href={event.googleUrl} target="_blank" rel="noopener">View in Google Calendar</a>}
             <form method="dialog"><button class="cal-close">Close</button></form>
           </div>
         </dialog>
@@ -606,6 +620,25 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     border-left: 2px solid var(--brass);
   }
 
+  .cal-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1.25rem;
+    margin-top: 0.6rem;
+  }
+
+  .cal-links .cal-register {
+    margin-top: 0;
+  }
+
+  .cal-google {
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-decoration-color: var(--brass);
+    text-underline-offset: 3px;
+  }
+
   .cal-register {
     display: inline-block;
     margin-top: 0.6rem;
@@ -646,6 +679,7 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   .cal-dialog-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;

@@ -182,6 +182,8 @@ function parseEvents(source) {
         start: start.date,
         end: end.date,
         allDay: start.allDay,
+        // Google's event id (the UID before "@google.com"), for linking to the event.
+        googleId: readProperty(block, 'UID')?.value?.replace(/@google\.com$/i, '') || null,
         description: readDescription(readProperty(block, 'DESCRIPTION')?.value),
         ...readYsbd(readProperty(block, 'DESCRIPTION')?.value),
       };

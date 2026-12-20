@@ -18,7 +18,7 @@ Community website for the NYC Balboa swing dance scene (nycbalboa.com). Maintain
 | Begin | `/begin` | `src/content/begin.md` | `src/pages/begin.astro` |
 | Socials | `/socials` | `src/content/socials.md` | `src/pages/socials.astro` |
 | Learn | `/learn` | `src/content/learn.md`; the Private Lessons teacher cards come from `src/data/teachers.js` | `src/pages/learn.astro` |
-| Calendar | `/calendar` | `src/content/events.md` (intro text only) | `src/pages/calendar.astro` (server-rendered: draws its own month grid on desktop and an agenda list on phones from the public calendar feed via `src/lib/google-calendar.js`, next 4 months; the event card and the phone list show each event's description, read as plain text by `readDescription`; falls back to Google's embed if the feed fails) |
+| Calendar | `/calendar` | `src/content/events.md` (intro text only) | `src/pages/calendar.astro` (server-rendered: draws its own month grid on desktop and an agenda list on phones from the public calendar feed via `src/lib/google-calendar.js`, next 4 months; the event card and the phone list show each event's description, read as plain text by `readDescription`, plus a "View in Google Calendar" link built from the event's UID; falls back to Google's embed if the feed fails) |
 | Resources | `/resources` | `src/content/resources.md` | `src/pages/resources.astro` |
 | Weekly Practice | `/weekly-practice` (also `/wednesday-practice`, `/thursday-practice`) | `src/content/weekly-practice.md` | three identical page files — keep them in sync or turn the extras into redirects |
 | Contact | `/contact` (the top menu's Contact link) | `src/content/contact.md` (email with Copy button, Instagram/Discord/Facebook links) | `src/pages/contact.astro` |
