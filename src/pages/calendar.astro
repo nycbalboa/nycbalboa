@@ -58,6 +58,17 @@ const dateLabel = (event) => {
   const last = dayKey(lastMoment(event));
   return first === last ? longDate.format(event.start) : `${shortDate.format(event.start)} – ${shortDate.format(lastMoment(event))}`;
 };
+// Description → paragraphs → lines → pieces of text and links, drawn as
+// elements (never as raw HTML).
+const URL_PATTERN = /(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g;
+const describe = (text) =>
+  !text ? [] : text
+    .split(/\n{2,}/)
+    .map((paragraph) =>
+      paragraph.split('\n').map((line) =>
+        line.split(URL_PATTERN).map((piece, i) => (i % 2 ? { url: piece } : { text: piece }))
+      )
+    );
 const mapUrl = (location) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
 
 const items = events.map((event, index) => ({
@@ -67,6 +78,7 @@ const items = events.map((event, index) => ({
   time: eventTime(event),
   when: dateLabel(event),
   chipTime: event.allDay ? '' : compactTime(event.start),
+  details: describe(event.description),
 }));
 
 const byDay = new Map();
@@ -166,6 +178,25 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
                         <a href={mapUrl(event.location)} target="_blank" rel="noopener">{event.location}</a>
                       </p>
                     )}
+                    {event.details.length > 0 && (
+                      <details class="cal-more">
+                        <summary>Details</summary>
+                      <div class="cal-details">
+                        {event.details.map((paragraph) => (
+                          <p>
+                            {paragraph.map((line, n) => (
+                              <Fragment>
+                                {n > 0 && <br />}
+                                {line.map((piece) => piece.url
+                                  ? <a href={piece.url} target="_blank" rel="noopener">{piece.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>
+                                  : piece.text)}
+                              </Fragment>
+                            ))}
+                          </p>
+                        ))}
+                      </div>
+                      </details>
+                    )}
                     {event.signupUrl && (
                       <a class="cal-register" href={event.signupUrl} target="_blank" rel="noopener">Register <span aria-hidden="true">→</span></a>
                     )}
@@ -186,6 +217,22 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
           {event.days.length > 1 && !event.allDay && <p class="cal-dialog-time">{event.time}</p>}
           {event.location && (
             <p class="cal-item-where"><a href={mapUrl(event.location)} target="_blank" rel="noopener">{event.location}</a></p>
+          )}
+          {event.details.length > 0 && (
+            <div class="cal-details">
+                        {event.details.map((paragraph) => (
+                          <p>
+                            {paragraph.map((line, n) => (
+                              <Fragment>
+                                {n > 0 && <br />}
+                                {line.map((piece) => piece.url
+                                  ? <a href={piece.url} target="_blank" rel="noopener">{piece.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>
+                                  : piece.text)}
+                              </Fragment>
+                            ))}
+                          </p>
+                        ))}
+                      </div>
           )}
           <div class="cal-dialog-actions">
             {event.signupUrl && <a class="cal-register" href={event.signupUrl} target="_blank" rel="noopener">Register <span aria-hidden="true">→</span></a>}
@@ -520,6 +567,45 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     text-underline-offset: 3px;
   }
 
+  .cal-details {
+    margin-top: 0.75rem;
+    color: #4d4540;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  .cal-details p {
+    margin: 0 0 0.6rem;
+  }
+
+  .cal-details p:last-child {
+    margin-bottom: 0;
+  }
+
+  .cal-details a {
+    color: var(--burgundy);
+    text-decoration-color: rgba(131, 43, 66, 0.35);
+  }
+
+  .cal-more {
+    margin-top: 0.5rem;
+  }
+
+  .cal-more summary {
+    width: fit-content;
+    color: var(--burgundy);
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .cal-more .cal-details {
+    margin-top: 0.4rem;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--brass);
+  }
+
   .cal-register {
     display: inline-block;
     margin-top: 0.6rem;
@@ -537,7 +623,9 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   /* Event details card (opened from the grid) */
   .cal-dialog {
-    width: min(100% - 2rem, 28rem);
+    width: min(100% - 2rem, 32rem);
+    max-height: min(85vh, 40rem);
+    overflow-y: auto;
     padding: 1.5rem 1.5rem 1.25rem;
     color: var(--ink);
     background: var(--paper-light);
