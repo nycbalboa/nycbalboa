@@ -11,7 +11,7 @@ name: Sync calendar (YSBD + weekly practice + beginner classes)
 # lets you watch a few scheduled dry runs before anything writes to the calendar.
 
 on:
-  push: # TEMPORARY: one run from this branch to try the classes sync; remove before merging
+  push: # TEMPORARY: runs from this branch to try the classes sync; remove before merging
     branches: [claude/project-thread-awyncw]
   schedule:
     - cron: '0 11 * * *' # 11:00 UTC daily ≈ 6–7 AM New York
