@@ -52,7 +52,11 @@ const LIB = demo ? 'bpm.demoLibrary' : 'bpm.library';
 let library = store.get(LIB, null); // { updated, songs: [{ uri, name, artists, durationMs, bpm, cat }], source? }
 let canPublish = false; // signed in with an email allowed to publish the song list
 let overrides = settings.overrides(); // uri -> exact bpm (refreshed when settings change)
-let result = null; // { songs, rows, cat }
+let result = null; // { songs: [... each with .part and .row], parts: [{ label, minutes, order, rows }], cat }
+// The practice plan being edited: one or more parts played in order. The editor
+// (minutes, order, tempo rows) shows parts[cur]; readPlan() folds edits back in.
+let parts = [{ label: '', minutes: 60, order: 'mixed', rows: [] }];
+let cur = 0;
 
 // ---------- helpers ----------
 function esc(s) {
@@ -108,7 +112,6 @@ function renderLibrary() {
     const from = library.source === 'published' ? 'From the shared song list, updated' : 'Updated';
     el.innerHTML = `${counts}<br><span class="muted">${from} ${esc(when)}</span>`;
   }
-  $('#build').disabled = !library?.songs?.length;
   $('#publish-library').hidden = demo || !canPublish || !library?.songs?.length;
   updateRowInfo();
 }
@@ -238,6 +241,76 @@ categories.forEach((c) => catSelect.add(new Option(c.name, c.key)));
 // Saved settings ({ name, cat, minutes, order, rows }) live in settings.js, which
 // syncs them. The dropdown lists them first ("s:" + name), then the built-in presets ("p" + index).
 
+// ---------- practice plan (parts) ----------
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const partName = (p, i) => p.label?.trim() || `Part ${i + 1}`;
+function saveEditor() {
+  parts[cur] = { ...parts[cur], label: $('#part-label').value.trim(), minutes: Number($('#minutes').value) || 30, order: $('#order').value, rows: readRows() };
+}
+function loadEditor() {
+  const p = parts[cur];
+  $('#part-label').value = p.label || '';
+  $('#minutes').value = p.minutes;
+  if (p.order) $('#order').value = p.order;
+  renderRows(p.rows.map((r) => ({ ...r })));
+  renderParts();
+}
+function readPlan() {
+  saveEditor();
+  return clone(parts);
+}
+// A saved setting (or share link) → the plan. One part unless it has parts.
+function setPlan(s) {
+  parts = s.parts?.length > 1 ? clone(s.parts) : [{ label: '', minutes: s.minutes || 60, order: s.order, rows: clone(s.rows) }];
+  cur = 0;
+  loadEditor();
+}
+function renderParts() {
+  const many = parts.length > 1;
+  const total = parts.reduce((t, p, i) => t + (i === cur ? Number($('#minutes').value) || 0 : p.minutes), 0);
+  $('#parts-head').hidden = !many;
+  $('#parts-head').textContent = `${parts.length} parts, played in order · ${formatMinutes(total)} in all. Tap a part to change it.`;
+  $('#part-tabs').hidden = !many;
+  $('#part-tabs').innerHTML = parts
+    .map((p, i) => {
+      const min = i === cur ? Number($('#minutes').value) || 0 : p.minutes;
+      const name = i === cur ? $('#part-label').value.trim() || `Part ${i + 1}` : partName(p, i);
+      return `<button type="button" role="tab" data-part="${i}" aria-selected="${i === cur}">${esc(name)}<span>${min} min</span></button>`;
+    })
+    .join('');
+  $('#part-label-wrap').hidden = !many;
+  $('#remove-part').hidden = !many;
+  $('#parts-hint').hidden = many;
+  $('#add-part').disabled = parts.length >= 8;
+}
+function formatMinutes(m) {
+  return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
+}
+$('#part-tabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-part]');
+  if (!btn) return;
+  saveEditor();
+  cur = Number(btn.dataset.part);
+  loadEditor();
+});
+$('#add-part').addEventListener('click', () => {
+  saveEditor();
+  // A new part starts as a copy of the one before it, so it's easy to adjust.
+  const prev = parts[parts.length - 1];
+  parts.push({ ...clone(prev), label: '', minutes: 30 });
+  cur = parts.length - 1;
+  loadEditor();
+  $('#part-label').focus();
+});
+$('#remove-part').addEventListener('click', () => {
+  if (parts.length < 2 || !confirm(`Remove "${partName({ label: $('#part-label').value }, cur)}" from this practice?`)) return;
+  parts.splice(cur, 1);
+  cur = Math.min(cur, parts.length - 1);
+  loadEditor();
+});
+$('#part-label').addEventListener('input', renderParts);
+$('#minutes').addEventListener('input', renderParts);
+
 function fillPresets(selectKey) {
   const sel = $('#preset');
   sel.innerHTML = '';
@@ -245,7 +318,7 @@ function fillPresets(selectKey) {
   if (mine.length) {
     const g = document.createElement('optgroup');
     g.label = 'My settings';
-    mine.forEach((p) => g.appendChild(new Option(p.name, `s:${p.name}`)));
+    mine.forEach((p) => g.appendChild(new Option(p.parts?.length > 1 ? `${p.name} (${p.parts.length} parts)` : p.name, `s:${p.name}`)));
     sel.appendChild(g);
   }
   const g = document.createElement('optgroup');
@@ -264,16 +337,23 @@ function applyPreset() {
   const p = currentPreset();
   $('#delete-settings').hidden = ($('#preset').value || '')[0] !== 's';
   if (!p) return;
+  // A saved plan with parts replaces the whole plan; a single spread fills the part being edited.
+  if (p.parts?.length > 1) return setPlan(p);
   $('#order').value = p.order;
-  if (p.minutes) $('#minutes').value = p.minutes;
+  if (p.minutes && parts.length === 1) $('#minutes').value = p.minutes;
   renderRows(p.rows.map((r) => ({ ...r })));
+  saveEditor();
+  renderParts();
 }
 function currentSettings() {
+  const plan = readPlan();
+  const first = plan[0];
   return {
     cat: catSelect.value,
-    minutes: Number($('#minutes').value) || 60,
-    order: $('#order').value,
-    rows: readRows(),
+    minutes: plan.length > 1 ? plan.reduce((t, p) => t + p.minutes, 0) : first.minutes,
+    order: first.order,
+    rows: first.rows,
+    ...(plan.length > 1 ? { parts: plan } : {}),
   };
 }
 
@@ -291,16 +371,22 @@ $('#save-settings').addEventListener('click', () => {
 // A shared setting travels inside the link itself (#share=…), so nothing is stored
 // on the site and only people who get the link see it.
 function encodeShare(s) {
-  const compact = { n: s.name, c: s.cat, m: s.minutes, o: s.order, r: s.rows.map((r) => [r.min, r.max, r.weight]) };
+  const rows = (rs) => rs.map((r) => [r.min, r.max, r.weight]);
+  const compact = { n: s.name, c: s.cat, m: s.minutes, o: s.order, r: rows(s.rows) };
+  if (s.parts?.length > 1) compact.p = s.parts.map((p) => [p.label, p.minutes, p.order, rows(p.rows)]);
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function decodeShare(code) {
   const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
   const c = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0))));
-  const s = cleanSetting({ name: c.n, cat: c.c, minutes: c.m, order: c.o, rows: (c.r || []).map(([min, max, weight]) => ({ min, max, weight })) });
+  const rows = (rs) => (rs || []).map(([min, max, weight]) => ({ min, max, weight }));
+  const parts = Array.isArray(c.p) ? c.p.map(([label, minutes, order, r]) => ({ label, minutes, order, rows: rows(r) })) : undefined;
+  const s = cleanSetting({ name: c.n, cat: c.c, minutes: c.m, order: c.o, rows: rows(c.r), parts });
   if (!s?.name || !categories.some((k) => k.key === s.cat) || !s.rows.length) throw new Error('bad share');
-  if (![...$('#order').options].some((o) => o.value === s.order)) s.order = 'mixed';
+  const okOrder = (o) => [...$('#order').options].some((x) => x.value === o);
+  if (!okOrder(s.order)) s.order = 'mixed';
+  s.parts?.forEach((p) => okOrder(p.order) || (p.order = 'mixed'));
   return s;
 }
 $('#share-settings').addEventListener('click', async () => {
@@ -336,22 +422,21 @@ function takeSharedLink() {
   history.replaceState(null, '', location.pathname + location.search);
   if (!shared) return;
   const style = categories.find((c) => c.key === shared.cat).name;
-  $('#shared-text').innerHTML = `<b>${esc(shared.name)}</b> was shared with you <span class="muted">(${esc(style)}, ${shared.minutes} min, ${shared.rows.length} tempo ranges)</span>`;
+  const what = shared.parts ? `${shared.parts.length} parts, ${formatMinutes(shared.minutes)}` : `${shared.minutes} min, ${shared.rows.length} tempo ranges`;
+  $('#shared-text').innerHTML = `<b>${esc(shared.name)}</b> was shared with you <span class="muted">(${esc(style)}, ${esc(what)})</span>`;
   $('#shared').hidden = false;
 }
 function showShared() {
   catSelect.value = shared.cat;
   fillPresets();
-  $('#minutes').value = shared.minutes;
-  $('#order').value = shared.order;
-  renderRows(shared.rows.map((r) => ({ ...r })));
+  setPlan(shared);
   $('#shared').hidden = true;
   $('#build').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 window.addEventListener('hashchange', takeSharedLink); // a link opened while the page is already open
 $('#shared-try').addEventListener('click', showShared);
 $('#shared-save').addEventListener('click', () => {
-  const same = (a) => JSON.stringify([a.minutes, a.order, a.rows]) === JSON.stringify([shared.minutes, shared.order, shared.rows]);
+  const same = (a) => JSON.stringify([a.minutes, a.order, a.rows, a.parts]) === JSON.stringify([shared.minutes, shared.order, shared.rows, shared.parts]);
   const mine = settings.savedList().filter((p) => p.cat === shared.cat);
   let name = shared.name;
   const existing = mine.find((p) => p.name === name);
@@ -442,19 +527,38 @@ $('#add-row').addEventListener('click', () => {
 
 $('#build').addEventListener('click', build);
 function build() {
+  // The button stays clickable without songs so it can say why nothing happens.
+  if (!library?.songs?.length) {
+    status(
+      $('#build-status'),
+      'No songs loaded on this phone or computer yet. Press Update from Spotify under Your songs first.',
+      'error',
+    );
+    $('#update-library').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
   const cat = catSelect.value;
-  const rows = readRows().filter((r) => r.weight > 0);
-  const minutes = Number($('#minutes').value) || 60;
+  const plan = readPlan().map((p) => ({ ...p, rows: p.rows.filter((r) => r.weight > 0) }));
   const avoid = new Set();
   const skipN = $('#skip-recent').checked ? Number($('#skip-count').value) || 0 : 0;
   if (skipN) settings.history().slice(-skipN).forEach((h) => h.forEach((u) => avoid.add(u)));
-  const { songs, shortRows } = pickSongs(songsIn(cat), rows, minutes, { avoid });
-  result = { cat, rows, songs: orderSongs(songs, $('#order').value) };
+  // Parts are filled in order, and a song used in one part isn't used again in a later one.
+  const all = songsIn(cat);
+  const used = new Set();
+  const songs = [];
+  const short = [];
+  plan.forEach((part, pi) => {
+    const picked = pickSongs(all.filter((s) => !used.has(s.uri)), part.rows, part.minutes, { avoid });
+    picked.songs.forEach((s) => used.add(s.uri));
+    songs.push(...orderSongs(picked.songs, part.order).map((s) => ({ ...s, part: pi })));
+    const ranges = picked.shortRows.map((i) => `${part.rows[i].min}–${part.rows[i].max}`);
+    if (ranges.length) short.push(plan.length > 1 ? `${ranges.join(', ')} in ${partName(part, pi)}` : ranges.join(', '));
+  });
+  result = { cat, parts: plan, songs };
   settings.setLast({ ...currentSettings(), preset: $('#preset').value });
-  const short = shortRows.map((i) => `${rows[i].min}–${rows[i].max}`);
   status(
     $('#build-status'),
-    short.length ? `Not enough songs at ${short.join(', ')} BPM to fill their share, so the session is shorter.` : '',
+    short.length ? `Not enough songs at ${short.join('; ')} BPM to fill their share, so the session is shorter.` : '',
     short.length ? 'error' : '',
   );
   const d = new Date();
@@ -470,9 +574,10 @@ function renderResult() {
   const total = songs.reduce((t, s) => t + s.durationMs, 0);
   $('#result-summary').textContent = `${songs.length} songs · ${formatDuration(total)}`;
   drawChart(songs);
+  const many = result.parts.length > 1;
   $('#song-list').innerHTML = songs
     .map(
-      (s, i) => `<li>
+      (s, i) => `${many && s.part !== songs[i - 1]?.part ? partHead(s.part) : ''}<li>
         <button type="button" class="bpm" data-i="${i}" title="Set exact BPM">${s.bpm}</button>
         <span class="title"><b>${esc(s.name)}</b><br><span class="muted">${esc(s.artists)} · ${formatDuration(s.durationMs)}</span></span>
         <span class="actions">
@@ -483,6 +588,12 @@ function renderResult() {
     )
     .join('');
   $('#save-status').textContent = '';
+}
+
+// A heading above each part's songs: its name and how long it actually runs.
+function partHead(pi) {
+  const ms = result.songs.filter((s) => s.part === pi).reduce((t, s) => t + s.durationMs, 0);
+  return `<li class="part-head">${esc(partName(result.parts[pi], pi))} <span class="muted">· ${formatDuration(ms)}</span></li>`;
 }
 
 // Small bar chart: one bar per song, in play order, height = BPM.
@@ -501,7 +612,11 @@ function drawChart(songs) {
       return `<rect x="${i * bw + 1}" y="${H - h}" width="${Math.max(bw - 2, 1)}" height="${h}" rx="1"><title>${s.bpm} BPM · ${esc(s.name)}</title></rect>`;
     })
     .join('');
-  svg.innerHTML = bars;
+  // A dashed line where each new part starts.
+  const lines = songs
+    .map((s, i) => (i && s.part !== songs[i - 1].part ? `<line x1="${i * bw}" x2="${i * bw}" y1="0" y2="${H}" />` : ''))
+    .join('');
+  svg.innerHTML = bars + lines;
   $('#chart-range').textContent = `Tempo of each song in play order (${Math.min(...songs.map((s) => s.bpm))}–${max} BPM)`;
 }
 
@@ -513,11 +628,11 @@ $('#song-list').addEventListener('click', (e) => {
   if (btn.classList.contains('drop')) {
     result.songs.splice(i, 1);
   } else if (btn.classList.contains('swap')) {
-    const row = result.rows[song.row];
+    const row = result.parts[song.part].rows[song.row];
     const inUse = new Set(result.songs.map((s) => s.uri));
     const options = songsIn(result.cat).filter((s) => s.bpm >= row.min && s.bpm <= row.max && !inUse.has(s.uri));
     if (!options.length) return alert('No other songs in that tempo range.');
-    result.songs[i] = { ...options[Math.floor(Math.random() * options.length)], row: song.row };
+    result.songs[i] = { ...options[Math.floor(Math.random() * options.length)], row: song.row, part: song.part };
   } else if (btn.classList.contains('bpm')) {
     const v = prompt(`Exact BPM for "${song.name}"?\n(Saved for next time. Leave blank to go back to the playlist's ${library.songs.find((s) => s.uri === song.uri)?.bpm}.)`, song.bpm);
     if (v === null) return;
@@ -542,8 +657,13 @@ $('#save').addEventListener('click', async () => {
   btn.disabled = true;
   status(st, 'Saving to Spotify…');
   try {
-    const pcts = shares(result.rows);
-    const rows = result.rows.map((r, i) => `${r.min}-${r.max} ${Math.round(pcts[i])}%`).join(', ');
+    const spread = (rs) => {
+      const pcts = shares(rs);
+      return rs.map((r, i) => `${r.min}-${r.max} ${Math.round(pcts[i])}%`).join(', ');
+    };
+    const many = result.parts.length > 1;
+    let rows = many ? result.parts.map((p, i) => `${partName(p, i)} ${p.minutes} min: ${spread(p.rows)}`).join(' / ') : spread(result.parts[0].rows);
+    if (rows.length > 220) rows = `${rows.slice(0, 219)}…`; // Spotify descriptions stop at 300 characters
     const name = $('#playlist-name').value || 'Practice';
     const uris = result.songs.map((s) => s.uri);
     let url;
@@ -600,9 +720,7 @@ function restoreLast() {
   if (!last || !categories.some((c) => c.key === last.cat)) return fillPresets();
   catSelect.value = last.cat;
   fillPresets(last.preset);
-  $('#minutes').value = last.minutes;
-  $('#order').value = last.order;
-  renderRows(last.rows);
+  setPlan(last);
 }
 
 // ---------- syncing between devices ----------

@@ -71,7 +71,18 @@ import Layout from '../layouts/Layout.astro';
       <div class="fields">
         <label>Style <select id="cat"></select></label>
         <label>Start from <select id="preset"></select></label>
+      </div>
+
+      <div id="parts" class="parts">
+        <p id="parts-head" class="muted small-print" hidden></p>
+        <div id="part-tabs" class="part-tabs" role="tablist" aria-label="Parts of the practice" hidden></div>
+        <button type="button" id="add-part" class="link">+ Add another part</button>
+        <p id="parts-hint" class="muted small-print">For example a beginner-friendly first half hour, then the main practice. Each part gets its own length and tempos, and they're played in order in one playlist.</p>
+      </div>
+      <div class="fields">
+        <label id="part-label-wrap" hidden>Part name <input id="part-label" maxlength="60" placeholder="e.g. Beginner friendly" /></label>
         <label>Minutes <input type="number" id="minutes" value="60" min="5" step="5" inputmode="numeric" /></label>
+        <button type="button" id="remove-part" class="link remove-part" hidden>Remove this part</button>
       </div>
 
       <h3>Spread of tempos</h3>
@@ -107,7 +118,7 @@ import Layout from '../layouts/Layout.astro';
       <h2>Your playlist <span id="result-summary" class="muted"></span></h2>
       <svg id="chart" role="img" aria-label="Tempo of each song in play order" preserveAspectRatio="none"></svg>
       <p id="chart-range" class="muted small-print"></p>
-      <p class="muted small-print">Tap a BPM to set a song's exact tempo. Swap picks another song in the same range.</p>
+      <p class="muted small-print">Tap a BPM to set a song's exact tempo. Swap picks another song in the same range (and part).</p>
       <ol id="song-list"></ol>
       <div class="fields">
         <label>Name <input id="playlist-name" /></label>
@@ -193,6 +204,22 @@ import Layout from '../layouts/Layout.astro';
   .bpm-tool .fields label.check { flex-direction: row; align-items: center; gap: 0.4rem; color: var(--ink); font-size: 1rem; }
   .bpm-tool .fields .hint { width: 100%; margin-top: -0.5rem; }
   .bpm-tool #minutes, .bpm-tool #skip-count { width: 4.5rem; }
+  .bpm-tool #part-label { width: 13rem; }
+  .bpm-tool .remove-part { align-self: flex-end; margin-bottom: 0.25rem; }
+  /* Parts of a practice plan: one tab per part, played in order. */
+  .bpm-tool .parts { margin: 0.2rem 0 0.4rem; padding: 0.6rem 0 0; border-top: 1px dashed var(--border); }
+  .bpm-tool .parts p { margin: 0 0 0.4rem; }
+  .bpm-tool .part-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.3rem; }
+  .bpm-tool .part-tabs button {
+    background: transparent; color: var(--burgundy); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.35rem 0.7rem; font-weight: 600; text-align: left; line-height: 1.25;
+  }
+  .bpm-tool .part-tabs button:hover { background: var(--paper); border-color: var(--border); }
+  .bpm-tool .part-tabs button[aria-selected="true"] { background: var(--burgundy); border-color: var(--burgundy); color: var(--paper-light); }
+  .bpm-tool .part-tabs button span { display: block; font-weight: 400; font-size: 0.85rem; opacity: 0.85; }
+  .bpm-tool #song-list li.part-head { display: block; border-bottom: 2px solid var(--brass); padding: 0.9rem 0 0.3rem; font-weight: 700; color: var(--burgundy); }
+  .bpm-tool #song-list li.part-head:first-child { padding-top: 0.2rem; }
+  .bpm-tool #chart line { stroke: var(--brass); stroke-width: 2; stroke-dasharray: 4 3; }
   .bpm-tool #playlist-name { min-width: 16rem; }
   /* Range rows: one fixed grid so the column labels line up on any screen. */
   .bpm-tool .row {
