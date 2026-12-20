@@ -1,24 +1,267 @@
 ---
+export const prerender = false;
+
 import Layout from '../layouts/Layout.astro';
 import { Content } from '../content/events.md';
+import { CALENDAR_TIME_ZONE, getUpcomingEvents } from '../lib/google-calendar.js';
+
 const BASE_URL = 'https://calendar.google.com/calendar/embed?src=cca341fd504d87e8bdc5d22fa803d7237b5d8ad34696729ca076f27f7c36881d%40group.calendar.google.com&ctz=America%2FNew_York';
+const CALENDAR_ID = decodeURIComponent(new URL(BASE_URL).searchParams.get('src'));
+const subscribeUrl = `https://calendar.google.com/calendar/u/0?cid=${btoa(CALENDAR_ID)}`;
+const icalUrl = `webcal://calendar.google.com/calendar/ical/${encodeURIComponent(CALENDAR_ID)}/public/basic.ics`;
+
+// The calendar is drawn by the site itself (in its own colors and fonts) from the
+// public Google Calendar feed, fetched on each request like the homepage, so new
+// events show up without a redeploy. If Google can't be reached, the page falls
+// back to Google's own embed.
+const MONTHS_SHOWN = 4;
+const { events, error: calendarError } = await getUpcomingEvents({ days: 31 * MONTHS_SHOWN });
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=300');
+
+const tz = CALENDAR_TIME_ZONE;
+const dayKeyFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
+const dayKey = (date) => dayKeyFormatter.format(date); // YYYY-MM-DD in New York
+const monthTitle = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+const longDate = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' });
+const shortDate = new Intl.DateTimeFormat('en-US', { timeZone: tz, month: 'short', day: 'numeric' });
+const monthShort = new Intl.DateTimeFormat('en-US', { timeZone: tz, month: 'short' });
+const weekdayShort = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' });
+const timeFormatter = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+
+const compactTime = (date) => timeFormatter.format(date).replace(':00', '').replace(' ', '').toLowerCase();
+const eventTime = (event) => {
+  if (event.allDay) return 'All day';
+  const startParts = timeFormatter.formatToParts(event.start);
+  const endParts = timeFormatter.formatToParts(event.end);
+  const period = (parts) => parts.find(({ type }) => type === 'dayPeriod')?.value;
+  const start = period(startParts) === period(endParts)
+    ? startParts.filter(({ type }) => type !== 'dayPeriod').map(({ value }) => value).join('').trim()
+    : timeFormatter.format(event.start);
+  return `${start}–${timeFormatter.format(event.end)}`;
+};
+
+// Every New York day an event covers. All-day end dates are exclusive in iCal.
+const lastMoment = (event) => new Date(event.end.getTime() - (event.allDay || event.end > event.start ? 1 : 0));
+const daysCovered = (event) => {
+  const keys = [];
+  const last = dayKey(lastMoment(event));
+  for (let t = event.start.getTime(), i = 0; i < 31; t += 86400000, i++) {
+    const key = dayKey(new Date(t));
+    if (!keys.includes(key)) keys.push(key);
+    if (key >= last) break;
+  }
+  if (!keys.includes(last)) keys.push(last);
+  return keys;
+};
+const dateLabel = (event) => {
+  const first = dayKey(event.start);
+  const last = dayKey(lastMoment(event));
+  return first === last ? longDate.format(event.start) : `${shortDate.format(event.start)} – ${shortDate.format(lastMoment(event))}`;
+};
+// Description → paragraphs → lines → pieces of text and links, drawn as
+// elements (never as raw HTML).
+const URL_PATTERN = /(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g;
+const describe = (text) =>
+  !text ? [] : text
+    .split(/\n{2,}/)
+    .map((paragraph) =>
+      paragraph.split('\n').map((line) =>
+        line.split(URL_PATTERN).map((piece, i) => (i % 2 ? { url: piece } : { text: piece }))
+      )
+    );
+// Google's own page for one event: base64 of "<event id> <calendar id>".
+const googleEventUrl = (googleId) =>
+  googleId
+    ? `https://calendar.google.com/calendar/event?eid=${btoa(`${googleId} ${CALENDAR_ID}`).replace(/=+$/, '')}`
+    : null;
+const mapUrl = (location) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
+
+const items = events.map((event, index) => ({
+  ...event,
+  id: `event-${index}`,
+  days: daysCovered(event),
+  time: eventTime(event),
+  when: dateLabel(event),
+  chipTime: event.allDay ? '' : compactTime(event.start),
+  details: describe(event.description),
+  googleUrl: googleEventUrl(event.googleId),
+}));
+
+const byDay = new Map();
+for (const item of items) {
+  for (const key of item.days) {
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push(item);
+  }
+}
+
+// Month grids (weeks start on Sunday), from this month on.
+const todayKey = dayKey(new Date());
+const [thisYear, thisMonth] = todayKey.split('-').map(Number);
+const months = Array.from({ length: MONTHS_SHOWN }, (_, offset) => {
+  const first = new Date(Date.UTC(thisYear, thisMonth - 1 + offset, 1));
+  const year = first.getUTCFullYear();
+  const month = first.getUTCMonth();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const lead = first.getUTCDay();
+  const cells = [];
+  for (let i = 0; i < Math.ceil((lead + daysInMonth) / 7) * 7; i++) {
+    const date = new Date(Date.UTC(year, month, 1 + i - lead));
+    const key = date.toISOString().slice(0, 10);
+    cells.push({
+      key,
+      day: date.getUTCDate(),
+      inMonth: date.getUTCMonth() === month,
+      past: key < todayKey,
+      today: key === todayKey,
+      events: byDay.get(key) || [],
+    });
+  }
+  const monthKey = key4(year, month);
+  return {
+    key: monthKey,
+    title: monthTitle.format(first),
+    cells,
+    agenda: items.filter((item) => dayKey(item.start).slice(0, 7) === monthKey || (offset === 0 && dayKey(item.start) < todayKey)),
+  };
+});
+function key4(year, month) {
+  return `${year}-${String(month + 1).padStart(2, '0')}`;
+}
+const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 ---
 <Layout title="Events — NYC Balboa">
   <h1>Events</h1>
   <div class="intro">
     <Content />
   </div>
-  <div class="calendar-wrap">
-    <iframe
-      id="cal"
-      src={`${BASE_URL}&mode=MONTH`}
-      style="border: 0"
-      width="100%"
-      height="600"
-      frameborder="0"
-      scrolling="no"
-    ></iframe>
-  </div>
+
+  {calendarError ? (
+    <div class="calendar-fallback">
+      <iframe src={`${BASE_URL}&mode=AGENDA`} title="NYC Balboa events calendar" width="100%" height="600" loading="lazy"></iframe>
+    </div>
+  ) : (
+    <section class="cal" aria-label="NYC Balboa events calendar" data-cal>
+      {months.map((month, index) => (
+        <div class="cal-month" data-month={index} hidden={index !== 0}>
+          <div class="cal-head">
+            <h2 class="cal-title">{month.title}</h2>
+            <div class="cal-nav">
+              <button type="button" class="cal-arrow" data-go={index - 1} disabled={index === 0} aria-label="Previous month">‹</button>
+              <button type="button" class="cal-arrow" data-go={index + 1} disabled={index === months.length - 1} aria-label="Next month">›</button>
+            </div>
+          </div>
+
+          <div class="cal-grid">
+            {weekdays.map((name) => <div class="cal-weekday" aria-hidden="true">{name}</div>)}
+            {month.cells.map((cell) => (
+              <div class:list={['cal-day', { 'is-outside': !cell.inMonth, 'is-past': cell.past, 'is-today': cell.today }]}>
+                <span class="cal-date" aria-hidden="true">{cell.day}</span>
+                {cell.inMonth && cell.events.map((event) => (
+                  <button type="button" class="cal-chip" data-open={event.id} aria-label={`${event.title}, ${event.when}${event.allDay ? "" : `, ${event.time}`}`}>
+                    {event.chipTime && <span class="cal-chip-time">{event.chipTime}</span>}
+                    <span class="cal-chip-title">{event.title}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+
+          {month.agenda.length > 0 ? (
+            <ol class="cal-list">
+              {month.agenda.map((event) => (
+                <li class="cal-item" id={`${event.id}-${index}`}>
+                  <time class="cal-item-date" datetime={event.start.toISOString()}>
+                    <span class="cal-item-month">{monthShort.format(event.start)}</span>
+                    <span class="cal-item-day">{shortDate.format(event.start).split(' ')[1]}</span>
+                    <span class="cal-item-weekday">{weekdayShort.format(event.start)}</span>
+                  </time>
+                  <div class="cal-item-body">
+                    <p class="cal-item-time">{event.days.length > 1 ? event.when : event.time}</p>
+                    <h3>{event.title}</h3>
+                    {event.location && (
+                      <p class="cal-item-where">
+                        <a href={mapUrl(event.location)} target="_blank" rel="noopener">{event.location}</a>
+                      </p>
+                    )}
+                    {event.details.length > 0 && (
+                      <details class="cal-more">
+                        <summary>Details</summary>
+                      <div class="cal-details">
+                        {event.details.map((paragraph) => (
+                          <p>
+                            {paragraph.map((line, n) => (
+                              <Fragment>
+                                {n > 0 && <br />}
+                                {line.map((piece) => piece.url
+                                  ? <a href={piece.url} target="_blank" rel="noopener">{piece.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>
+                                  : piece.text)}
+                              </Fragment>
+                            ))}
+                          </p>
+                        ))}
+                      </div>
+                      </details>
+                    )}
+                    {(event.signupUrl || event.googleUrl) && (
+                      <div class="cal-links">
+                        {event.signupUrl && (
+                          <a class="cal-register" href={event.signupUrl} target="_blank" rel="noopener">Register <span aria-hidden="true">→</span></a>
+                        )}
+                        {event.googleUrl && (
+                          <a class="cal-google" href={event.googleUrl} target="_blank" rel="noopener">View in Google Calendar <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p class="cal-empty">Nothing on the calendar for {month.title} yet. Check back soon.</p>
+          )}
+        </div>
+      ))}
+
+      {items.map((event) => (
+        <dialog class="cal-dialog" id={event.id}>
+          <p class="cal-item-time">{event.when}{event.days.length === 1 && ` · ${event.time}`}</p>
+          <h3>{event.title}</h3>
+          {event.days.length > 1 && !event.allDay && <p class="cal-dialog-time">{event.time}</p>}
+          {event.location && (
+            <p class="cal-item-where"><a href={mapUrl(event.location)} target="_blank" rel="noopener">{event.location}</a></p>
+          )}
+          {event.details.length > 0 && (
+            <div class="cal-details">
+                        {event.details.map((paragraph) => (
+                          <p>
+                            {paragraph.map((line, n) => (
+                              <Fragment>
+                                {n > 0 && <br />}
+                                {line.map((piece) => piece.url
+                                  ? <a href={piece.url} target="_blank" rel="noopener">{piece.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>
+                                  : piece.text)}
+                              </Fragment>
+                            ))}
+                          </p>
+                        ))}
+                      </div>
+          )}
+          <div class="cal-dialog-actions">
+            {event.signupUrl && <a class="cal-register" href={event.signupUrl} target="_blank" rel="noopener">Register <span aria-hidden="true">→</span></a>}
+            {event.googleUrl && <a class="cal-google" href={event.googleUrl} target="_blank" rel="noopener">View in Google Calendar <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>}
+            <form method="dialog"><button class="cal-close">Close</button></form>
+          </div>
+        </dialog>
+      ))}
+    </section>
+  )}
+
+  <p class="cal-subscribe">
+    Add these events to your own calendar:
+    <a href={subscribeUrl} target="_blank" rel="noopener">Google Calendar</a> ·
+    <a href={icalUrl}>Apple / Outlook</a>
+  </p>
 
   <section class="community-board" aria-labelledby="community-heading">
     <div class="community-board__header">
@@ -55,16 +298,26 @@ const BASE_URL = 'https://calendar.google.com/calendar/embed?src=cca341fd504d87e
   </section>
 </Layout>
 
-<script define:vars={{ BASE_URL }}>
-  const iframe = document.getElementById('cal');
-  function updateMode() {
-    const mode = window.innerWidth < 640 ? 'AGENDA' : 'MONTH';
-    const next = `${BASE_URL}&mode=${mode}`;
-    if (iframe.src !== next) iframe.src = next;
+<script>
+  const cal = document.querySelector('[data-cal]');
+  if (cal) {
+    const months = [...cal.querySelectorAll('[data-month]')];
+    cal.addEventListener('click', (event) => {
+      const go = event.target.closest('[data-go]');
+      if (go && !go.disabled) {
+        const next = Number(go.dataset.go);
+        months.forEach((month, index) => (month.hidden = index !== next));
+        const arrows = [...months[next].querySelectorAll('[data-go]')];
+        const same = arrows.find((arrow) => arrow.getAttribute('aria-label') === go.getAttribute('aria-label'));
+        (same && !same.disabled ? same : arrows.find((arrow) => !arrow.disabled))?.focus();
+        return;
+      }
+      const chip = event.target.closest('[data-open]');
+      if (chip) document.getElementById(chip.dataset.open)?.showModal();
+      const dialog = event.target.closest('dialog');
+      if (dialog && event.target === dialog) dialog.close(); // tap outside the card
+    });
   }
-
-  updateMode();
-  window.addEventListener('resize', updateMode);
 </script>
 
 <style>
@@ -74,25 +327,423 @@ const BASE_URL = 'https://calendar.google.com/calendar/embed?src=cca341fd504d87e
     color: #4d4540;
     font-size: 1.1rem;
   }
+
+  .calendar-fallback iframe {
+    display: block;
+    border: 0;
+    border-top: 3px solid var(--brass);
+  }
+
+  .cal-month[hidden] {
+    display: none;
+  }
+
+  .cal-head {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .cal .cal-title {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .cal .cal-title::before {
+    display: none;
+  }
+
+  .cal-nav {
+    display: flex;
+    gap: 0.4rem;
+  }
+
+  .cal-arrow {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    padding: 0 0 0.15rem;
+    color: var(--burgundy);
+    font: 600 1.6rem/1 'Newsreader', Georgia, serif;
+    background: var(--paper-light);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .cal-arrow:hover:not(:disabled) {
+    color: var(--paper-light);
+    background: var(--burgundy);
+    border-color: var(--burgundy);
+  }
+
+  .cal-arrow:disabled {
+    color: var(--border);
+    cursor: default;
+  }
+
+  /* Month grid (tablet and desktop) */
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    background: var(--paper-light);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--brass);
+    box-shadow: var(--shadow);
+  }
+
+  .cal-weekday {
+    padding: 0.6rem 0.6rem 0.5rem;
+    color: var(--sage);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cal-day {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    min-height: 7.25rem;
+    padding: 0.45rem 0.4rem 0.5rem;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cal-day:nth-child(7n) {
+    border-right: 0;
+  }
+
+  .cal-day:nth-last-child(-n + 7) {
+    border-bottom: 0;
+  }
+
+  .cal-date {
+    padding: 0 0.2rem;
+    color: var(--burgundy-dark);
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cal-day.is-outside {
+    background: rgba(221, 209, 193, 0.18);
+  }
+
+  .cal-day.is-outside .cal-date,
+  .cal-day.is-past .cal-date {
+    color: #b7aca0;
+  }
+
+  .cal-day.is-today .cal-date {
+    align-self: flex-start;
+    min-width: 1.75rem;
+    color: var(--paper-light);
+    text-align: center;
+    background: var(--burgundy);
+    border-radius: 999px;
+  }
+
+  .cal-chip {
+    display: block;
+    width: 100%;
+    padding: 0.2rem 0.4rem 0.25rem;
+    overflow: hidden;
+    color: var(--ink);
+    font: 500 0.78rem/1.3 'DM Sans', system-ui, sans-serif;
+    text-align: left;
+    overflow-wrap: anywhere;
+    background: rgba(131, 43, 66, 0.07);
+    border: 0;
+    border-left: 3px solid var(--burgundy);
+    border-radius: 0.2rem;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .cal-chip:hover {
+    background: rgba(131, 43, 66, 0.15);
+  }
+
+  .cal-chip-time {
+    display: block;
+    color: var(--burgundy);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .cal-chip-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .cal-list,
+  .cal-empty {
+    display: none;
+  }
+
+  /* Agenda list (phones) */
+  .cal .cal-list {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    list-style: none;
+    border-top: 3px solid var(--brass);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cal .cal-item {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr;
+    gap: 1rem;
+    padding: 1.15rem 0.5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .cal .cal-item:first-child {
+    border-top: 0;
+  }
+
+  .cal-item-date {
+    display: grid;
+    align-content: start;
+    color: var(--burgundy-dark);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cal-item-month,
+  .cal-item-weekday {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .cal-item-weekday {
+    color: var(--muted);
+  }
+
+  .cal-item-day {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 2.5rem;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  .cal-item-body {
+    min-width: 0;
+  }
+
+  .cal-item-time {
+    margin: 0 0 0.2rem;
+    color: var(--burgundy);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .cal h3 {
+    font-size: 1.35rem;
+  }
+
+  .cal-item-where {
+    margin: 0.35rem 0 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.45;
+  }
+
+  .cal-item-where a {
+    color: inherit;
+    text-decoration-color: var(--brass);
+  }
+
+  .intro :global(a),
+  .cal-register,
+  .cal-subscribe a {
+    color: var(--burgundy);
+    text-decoration-color: rgba(131, 43, 66, 0.35);
+    text-underline-offset: 3px;
+  }
+
+  .cal-details {
+    margin-top: 0.75rem;
+    color: #4d4540;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  .cal-details p {
+    margin: 0 0 0.6rem;
+  }
+
+  .cal-details p:last-child {
+    margin-bottom: 0;
+  }
+
+  .cal-details a {
+    color: var(--burgundy);
+    text-decoration-color: rgba(131, 43, 66, 0.35);
+  }
+
+  .cal-more {
+    margin-top: 0.5rem;
+  }
+
+  .cal-more summary {
+    width: fit-content;
+    color: var(--burgundy);
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .cal-more .cal-details {
+    margin-top: 0.4rem;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--brass);
+  }
+
+  .cal-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1.25rem;
+    margin-top: 0.6rem;
+  }
+
+  .cal-links .cal-register {
+    margin-top: 0;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .cal-google span[aria-hidden] {
+    display: inline-block;
+    text-decoration: none;
+  }
+
+  .cal-google {
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-decoration-color: var(--brass);
+    text-underline-offset: 3px;
+  }
+
+  .cal-register {
+    display: inline-block;
+    margin-top: 0.6rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .cal-empty {
+    padding: 1.5rem;
+    background: rgba(131, 43, 66, 0.045);
+    border-top: 3px solid var(--brass);
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Event details card (opened from the grid) */
+  .cal-dialog {
+    width: min(100% - 2rem, 32rem);
+    max-height: min(85vh, 40rem);
+    overflow-y: auto;
+    padding: 1.5rem 1.5rem 1.25rem;
+    color: var(--ink);
+    background: var(--paper-light);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--brass);
+    border-radius: 0.5rem;
+    box-shadow: 0 24px 60px rgba(33, 27, 26, 0.25);
+  }
+
+  .cal-dialog::backdrop {
+    background: rgba(33, 27, 26, 0.4);
+  }
+
+  .cal-dialog-time {
+    margin: 0.35rem 0 0;
+    font-size: 0.95rem;
+  }
+
+  .cal-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.1rem;
+  }
+
+  .cal-dialog-actions form {
+    margin-left: auto;
+  }
+
+  .cal-close {
+    padding: 0.45rem 1rem;
+    color: var(--burgundy);
+    font: 700 0.85rem/1 'DM Sans', system-ui, sans-serif;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .cal-dialog .cal-register {
+    margin-top: 0;
+  }
+
+  .cal-subscribe {
+    margin: 1.1rem 0 3rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  @media (max-width: 760px) {
+    .cal-grid {
+      display: none;
+    }
+
+    .cal .cal-list,
+    .cal-empty {
+      display: block;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cal-arrow,
+    .cal-chip {
+      transition: none;
+    }
+  }
 </style>
 
 <style is:global>
-  .calendar-wrap {
-    width: 100%;
-    overflow: hidden;
-    padding: 0.45rem;
-    background: #fffdf8;
-    border: 1px solid #ddd1c1;
-    border-top: 4px solid #bd9145;
-    border-radius: 0.75rem;
-    box-shadow: 0 20px 60px rgba(57, 38, 30, 0.1);
-  }
-
-  .calendar-wrap iframe {
-    display: block;
-    border-radius: 0.35rem;
-  }
-
   .community-board {
     margin-top: 1.5rem;
     padding-top: 1.5rem;

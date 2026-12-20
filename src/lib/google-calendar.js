@@ -47,6 +47,39 @@ function readYsbd(rawDescription = '') {
   return { fromYsbd, signupUrl, instructor };
 }
 
+// The event's description as plain text, with line breaks kept. Google stores
+// descriptions typed in its editor as HTML, so tags are turned into line breaks
+// and links into their address. The sync's bookkeeping lines are left out (the
+// Register link is shown as a button instead).
+function readDescription(raw = '') {
+  if (!raw) return '';
+  const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+  const text = raw
+    .replace(/\\n/gi, '\n')
+    .replace(/\\,/g, ',')
+    .replace(/\\;/g, ';')
+    .replace(/\\\\/g, '\\')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|ul|ol|h\d)>/gi, '\n')
+    .replace(/<li[^>]*>/gi, '• ')
+    .replace(/<a\s[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => {
+      const words = label.replace(/<[^>]+>/g, '').trim();
+      const bare = (url) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '').toLowerCase();
+      if (!words || !/^https?:/i.test(href) || bare(words) === bare(href)) return href;
+      return `${words} (${href})`;
+    })
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (_, name) => entities[name]);
+
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => !/^Auto-synced from You Should Be Dancing/i.test(line) && !/^Register: https?:\/\//i.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function timeZoneOffset(date, timeZone) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
@@ -149,6 +182,9 @@ function parseEvents(source) {
         start: start.date,
         end: end.date,
         allDay: start.allDay,
+        // Google's event id (the UID before "@google.com"), for linking to the event.
+        googleId: readProperty(block, 'UID')?.value?.replace(/@google\.com$/i, '') || null,
+        description: readDescription(readProperty(block, 'DESCRIPTION')?.value),
         ...readYsbd(readProperty(block, 'DESCRIPTION')?.value),
       };
     })
