@@ -11,7 +11,8 @@
 //   v: 1,
 //   clientId:  { v: 'abc…' | null, t },                    Spotify Client ID
 //   last:      { v: { cat, minutes, order, rows, preset } | null, t }   last-used settings
-//   saved:     { 'swing|Fast Wednesday': { v: { name, cat, minutes, order, rows } | null, t } }
+//   saved:     { 'swing|Fast Wednesday': { v: { name, cat, minutes, order, rows, parts? } | null, t } }
+//              parts (2–8): [{ label, minutes, order, rows }], a practice plan played in order
 //   overrides: { 'spotify:track:…': { v: 213 | null, t } }  exact BPMs
 //   history:   [{ t, uris: [...] }]                         last 10 playlists saved to Spotify
 // }
@@ -32,14 +33,27 @@ function cleanRows(rows) {
     weight: Math.max(0, num(r?.weight)),
   }));
 }
+// A practice plan with more than one part keeps them in parts, played in order.
+// The top-level minutes/order/rows are the first part's, for older copies of the page.
+function cleanParts(parts) {
+  if (!Array.isArray(parts) || parts.length < 2) return null;
+  return parts.slice(0, 8).map((p) => ({
+    label: text(p?.label, 60),
+    minutes: num(p?.minutes) || 30,
+    order: text(p?.order, 20),
+    rows: cleanRows(p?.rows),
+  }));
+}
 export function cleanSetting(v) {
   if (!isObj(v)) return null;
+  const parts = cleanParts(v.parts);
   return {
     name: text(v.name),
     cat: text(v.cat, 40),
     minutes: num(v.minutes) || 60,
     order: text(v.order, 20),
     rows: cleanRows(v.rows),
+    ...(parts ? { parts } : {}),
     ...(v.preset != null ? { preset: text(v.preset) } : {}),
   };
 }
