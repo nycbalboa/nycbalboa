@@ -44,7 +44,12 @@ const listedSeries = classes ? classes.series.filter((s) => s.status === 'Open' 
 // with ?series=); then that card opens into the full series box and form.
 const series = listedSeries.find((s) => s.key === params.get('series')) ?? null;
 const openList = classes ? classes.openSeries : [];
-const cardsBefore = series ? openList.filter((s) => s.key < series.key) : openList;
+// Until someone picks a series, the next one to sign up for (the soonest open
+// series, which may be one underway that can still be joined) gets one big
+// card; the other open series sit below it, smaller.
+const featuredCard = !series ? openList[0] ?? null : null;
+const otherCards = featuredCard ? openList.filter((s) => s.key !== featuredCard.key) : [];
+const cardsBefore = series ? openList.filter((s) => s.key < series.key) : featuredCard ? [] : openList;
 const cardsAfter = series ? openList.filter((s) => s.key > series.key) : [];
 // A series that's underway and no longer taking sign-ups gets one line, not a card.
 const closedRunning = classes?.running && !classes.running.isOpen ? classes.running : null;
@@ -157,11 +162,25 @@ try {
 
   {!series && problem && <div class="message message--problem" role="alert">{problem}</div>}
 
-  {closedRunning && closedRunning.key !== series?.key && (
-    <div class="running-line">
-      <span class="status-chip closed">In progress</span>
-      {closedRunning.title}, week {closedRunning.currentWeek} of {closedRunning.weeks.length}. Registration is closed. <a href={seriesHref(closedRunning.key)}>See its weeks</a>
+  {featuredCard && (
+    <div class="featured-series">
+      <SeriesCard series={featuredCard} href={seriesHref(featuredCard.key)} teachers={teachersOf(featuredCard)} variant="featured" />
     </div>
+  )}
+
+  {otherCards.length > 0 && (
+    <section class="other-series" aria-labelledby="other-series-title">
+      <h2 id="other-series-title">Also open for registration</h2>
+      <div class="series-cards">
+        {otherCards.map((s) => <SeriesCard series={s} href={seriesHref(s.key)} teachers={teachersOf(s)} />)}
+      </div>
+    </section>
+  )}
+
+  {closedRunning && closedRunning.key !== series?.key && (
+    <p class="running-line">
+      Already underway: {closedRunning.title}, week {closedRunning.currentWeek} of {closedRunning.weeks.length} (registration closed). <a href={seriesHref(closedRunning.key)}>See its weeks</a>
+    </p>
   )}
 
   {cardsBefore.length > 0 && (
@@ -567,17 +586,25 @@ try {
   }
 
   .running-line {
-    margin: 0 0 1.25rem;
+    margin: 0 0 1.5rem;
     color: var(--muted);
-    font-size: 0.95rem;
+    font-size: 0.9rem;
   }
 
   .running-line a {
     color: var(--burgundy);
   }
 
-  .running-line .status-chip {
-    margin: 0 0.4rem 0 0;
+  .featured-series {
+    margin: 0 0 1.75rem;
+  }
+
+  .other-series h2 {
+    margin: 0 0 0.6rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
   }
 
   .asof-note {
