@@ -18,7 +18,7 @@ Community website for the NYC Balboa swing dance scene (nycbalboa.com). Maintain
 | Begin | `/begin` | `src/content/begin.md` | `src/pages/begin.astro` |
 | Socials | `/socials` | `src/content/socials.md` | `src/pages/socials.astro` |
 | Learn | `/learn` | `src/content/learn.md`; the Private Lessons teacher cards come from `src/data/teachers.js` | `src/pages/learn.astro` |
-| Calendar | `/calendar` | `src/content/events.md` (intro text only) | `src/pages/calendar.astro` (server-rendered: draws its own month grid on desktop and an agenda list on phones from the public calendar feed via `src/lib/google-calendar.js`, next 4 months; the event card and the phone list show each event's description, read as plain text by `readDescription`, plus a "View in Google Calendar" link built from the event's UID; falls back to Google's embed if the feed fails) |
+| Calendar | `/calendar` | `src/content/events.md` (intro text only) | `src/pages/calendar.astro` (server-rendered: draws its own month grid on desktop and an agenda list on phones from the public calendar feed via `src/lib/google-calendar.js`; opens on this month, arrows go back 2 months and forward 3; past events stay on the grid (faded), and on phones this month's past events sit behind a "Show N earlier events" button; the event card and the phone list show each event's description, read as plain text by `readDescription` (the syncs' "Auto-synced from…" lines are left out), plus a "View in Google Calendar" link built from the event's UID; falls back to Google's embed if the feed fails) |
 | Resources | `/resources` | `src/content/resources.md` | `src/pages/resources.astro` |
 | Weekly Practice | `/weekly-practice` (also `/wednesday-practice`, `/thursday-practice`) | `src/content/weekly-practice.md` | three identical page files — keep them in sync or turn the extras into redirects |
 | Contact | `/contact` (the top menu's Contact link) | `src/content/contact.md` (email with Copy button, Instagram/Discord/Facebook links) | `src/pages/contact.astro` |
@@ -114,7 +114,7 @@ The Google Calendar is **auto-populated daily** from external sources, alongside
 
 ## Notes
 
-- `/calendar` draws events itself from the public iCal feed (read-only); the service account only **writes** synced events. Google's iframe embed is only the fallback when the feed can't be read. The feed parser doesn't expand repeating events (RRULE), so add events one by one rather than as a repeating series.
+- `/calendar` draws events itself from the public iCal feed (read-only); the service account only **writes** synced events. Google's iframe embed is only the fallback when the feed can't be read. The feed parser expands repeating events (RRULE: daily, weekly, monthly, yearly, with skipped or changed single dates), so a hand-entered repeating series shows on every date, on `/calendar` and the homepage.
 - Google Calendar must stay "Make available to public → See all event details" or events disappear for visitors.
 - Calendar page: month grid above 760px, agenda list at 760px and below (CSS only).
 - Roadmap: styling pass.

@@ -3,7 +3,7 @@ export const prerender = false;
 
 import Layout from '../layouts/Layout.astro';
 import { Content } from '../content/events.md';
-import { CALENDAR_TIME_ZONE, getUpcomingEvents } from '../lib/google-calendar.js';
+import { CALENDAR_TIME_ZONE, getEvents } from '../lib/google-calendar.js';
 
 const BASE_URL = 'https://calendar.google.com/calendar/embed?src=cca341fd504d87e8bdc5d22fa803d7237b5d8ad34696729ca076f27f7c36881d%40group.calendar.google.com&ctz=America%2FNew_York';
 const CALENDAR_ID = decodeURIComponent(new URL(BASE_URL).searchParams.get('src'));
@@ -14,13 +14,23 @@ const icalUrl = `webcal://calendar.google.com/calendar/ical/${encodeURIComponent
 // public Google Calendar feed, fetched on each request like the homepage, so new
 // events show up without a redeploy. If Google can't be reached, the page falls
 // back to Google's own embed.
-const MONTHS_SHOWN = 4;
-const { events, error: calendarError } = await getUpcomingEvents({ days: 31 * MONTHS_SHOWN });
-Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=300');
+// The page opens on this month; the arrows go back PAST_MONTHS and forward
+// to FUTURE_MONTHS more.
+const PAST_MONTHS = 2;
+const FUTURE_MONTHS = 3;
 
 const tz = CALENDAR_TIME_ZONE;
 const dayKeyFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
 const dayKey = (date) => dayKeyFormatter.format(date); // YYYY-MM-DD in New York
+
+const todayKey = dayKey(new Date());
+const [thisYear, thisMonth] = todayKey.split('-').map(Number);
+// A day of slack on each side, so New York's offset from UTC can't cut off an edge.
+const { events, error: calendarError } = await getEvents({
+  from: new Date(Date.UTC(thisYear, thisMonth - 1 - PAST_MONTHS, 0)),
+  to: new Date(Date.UTC(thisYear, thisMonth + FUTURE_MONTHS, 2)),
+});
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=300');
 const monthTitle = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 const longDate = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' });
 const shortDate = new Intl.DateTimeFormat('en-US', { timeZone: tz, month: 'short', day: 'numeric' });
@@ -78,6 +88,7 @@ const mapUrl = (location) => `https://www.google.com/maps/search/?api=1&query=${
 
 const items = events.map((event, index) => ({
   ...event,
+  past: dayKey(lastMoment(event)) < todayKey,
   id: `event-${index}`,
   days: daysCovered(event),
   time: eventTime(event),
@@ -95,10 +106,9 @@ for (const item of items) {
   }
 }
 
-// Month grids (weeks start on Sunday), from this month on.
-const todayKey = dayKey(new Date());
-const [thisYear, thisMonth] = todayKey.split('-').map(Number);
-const months = Array.from({ length: MONTHS_SHOWN }, (_, offset) => {
+// Month grids (weeks start on Sunday), from PAST_MONTHS ago to FUTURE_MONTHS ahead.
+const months = Array.from({ length: PAST_MONTHS + 1 + FUTURE_MONTHS }, (_, index) => {
+  const offset = index - PAST_MONTHS;
   const first = new Date(Date.UTC(thisYear, thisMonth - 1 + offset, 1));
   const year = first.getUTCFullYear();
   const month = first.getUTCMonth();
@@ -118,11 +128,20 @@ const months = Array.from({ length: MONTHS_SHOWN }, (_, offset) => {
     });
   }
   const monthKey = key4(year, month);
+  // The phone list: this month's events by start date. This month also lists
+  // anything that started earlier and is still on, and tucks the events that
+  // are over into an "Earlier this month" fold so the next one comes first.
+  const listed = items.filter((item) => {
+    const start = dayKey(item.start).slice(0, 7);
+    return start === monthKey || (offset === 0 && start < monthKey && !item.past);
+  });
   return {
     key: monthKey,
     title: monthTitle.format(first),
     cells,
-    agenda: items.filter((item) => dayKey(item.start).slice(0, 7) === monthKey || (offset === 0 && dayKey(item.start) < todayKey)),
+    current: offset === 0,
+    agenda: listed,
+    earlier: offset === 0 ? listed.filter((item) => item.past).length : 0,
   };
 });
 function key4(year, month) {
@@ -143,7 +162,7 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   ) : (
     <section class="cal" aria-label="NYC Balboa events calendar" data-cal>
       {months.map((month, index) => (
-        <div class="cal-month" data-month={index} hidden={index !== 0}>
+        <div class="cal-month" data-month={index} hidden={!month.current}>
           <div class="cal-head">
             <h2 class="cal-title">{month.title}</h2>
             <div class="cal-nav">
@@ -158,7 +177,7 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
               <div class:list={['cal-day', { 'is-outside': !cell.inMonth, 'is-past': cell.past, 'is-today': cell.today }]}>
                 <span class="cal-date" aria-hidden="true">{cell.day}</span>
                 {cell.inMonth && cell.events.map((event) => (
-                  <button type="button" class="cal-chip" data-open={event.id} aria-label={`${event.title}, ${event.when}${event.allDay ? "" : `, ${event.time}`}`}>
+                  <button type="button" class:list={['cal-chip', { 'is-past': event.past }]} data-open={event.id} aria-label={`${event.title}, ${event.when}${event.allDay ? "" : `, ${event.time}`}`}>
                     {event.chipTime && <span class="cal-chip-time">{event.chipTime}</span>}
                     <span class="cal-chip-title">{event.title}</span>
                   </button>
@@ -167,10 +186,15 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
             ))}
           </div>
 
-          {month.agenda.length > 0 ? (
+          {month.earlier > 0 && (
+            <button type="button" class="cal-earlier" data-earlier aria-expanded="false">
+              Show {month.earlier} earlier {month.earlier === 1 ? 'event' : 'events'} this month
+            </button>
+          )}
+          {month.agenda.length > 0 && (
             <ol class="cal-list">
               {month.agenda.map((event) => (
-                <li class="cal-item" id={`${event.id}-${index}`}>
+                <li class:list={['cal-item', { 'is-past': event.past }]} id={`${event.id}-${index}`} hidden={month.current && event.past} data-earlier-item={month.current && event.past ? '' : undefined}>
                   <time class="cal-item-date" datetime={event.start.toISOString()}>
                     <span class="cal-item-month">{monthShort.format(event.start)}</span>
                     <span class="cal-item-day">{shortDate.format(event.start).split(' ')[1]}</span>
@@ -217,8 +241,15 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
                 </li>
               ))}
             </ol>
-          ) : (
-            <p class="cal-empty">Nothing on the calendar for {month.title} yet. Check back soon.</p>
+          )}
+          {month.agenda.length === month.earlier && (
+            <p class="cal-empty">
+              {month.earlier > 0
+                ? `Nothing else on the calendar for ${month.title} yet. Check back soon.`
+                : month.cells.every((cell) => !cell.inMonth || cell.past)
+                  ? `Nothing was on the calendar for ${month.title}.`
+                  : `Nothing on the calendar for ${month.title} yet. Check back soon.`}
+            </p>
           )}
         </div>
       ))}
@@ -310,6 +341,14 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         const arrows = [...months[next].querySelectorAll('[data-go]')];
         const same = arrows.find((arrow) => arrow.getAttribute('aria-label') === go.getAttribute('aria-label'));
         (same && !same.disabled ? same : arrows.find((arrow) => !arrow.disabled))?.focus();
+        return;
+      }
+      const earlier = event.target.closest('[data-earlier]');
+      if (earlier) {
+        const month = earlier.closest('[data-month]');
+        month.querySelectorAll('[data-earlier-item]').forEach((item) => (item.hidden = false));
+        earlier.hidden = true;
+        month.querySelector('[data-earlier-item] a, [data-earlier-item] summary')?.focus();
         return;
       }
       const chip = event.target.closest('[data-open]');
@@ -718,6 +757,35 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     margin-top: 0;
   }
 
+  /* Events that are over: still there, but quieter. */
+  .cal-chip.is-past {
+    color: var(--muted);
+    background: rgba(131, 43, 66, 0.035);
+    border-left-color: #c9a9b1;
+  }
+
+  .cal .cal-item.is-past {
+    opacity: 0.7;
+  }
+
+  .cal .cal-item[hidden] {
+    display: none;
+  }
+
+  .cal-earlier {
+    display: none;
+    margin: 0 0 0.75rem;
+    padding: 0;
+    color: var(--burgundy);
+    font: 600 0.9rem/1.4 'DM Sans', system-ui, sans-serif;
+    text-decoration: underline;
+    text-decoration-color: var(--brass);
+    text-underline-offset: 3px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
   .cal-subscribe {
     margin: 1.1rem 0 3rem;
     color: var(--muted);
@@ -730,7 +798,8 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     }
 
     .cal .cal-list,
-    .cal-empty {
+    .cal-empty,
+    .cal-earlier:not([hidden]) {
       display: block;
     }
   }
