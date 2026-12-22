@@ -126,4 +126,23 @@ export default [
     classes: true,
     privates: true,
   },
+  {
+    id: "yurina-shin",
+    name: "Yurina Shin",
+    url: "https://balboa.yurinas.com/",
+    photo: "/images/yurina-shin.jpg",
+    alt: "Yurina Shin smiling on a rooftop, with the city behind",
+    details: [
+      "<p class=\"instructor-card__contact\"><a href=\"mailto:yurinas@gmail.com\">yurinas@gmail.com</a><br /><span class=\"instructor-card__contact-note\">You can also reach Yurina on <a href=\"https://m.me/yurinas\">Facebook Messenger</a>.</span></p>",
+      "<p><strong>Favorite Balboa song</strong><br /><em>“Rigamarole”</em></p>",
+      "<p><strong>Tagline</strong><br /><em>Feel the music, tune into your body, and let yourself play.</em></p>",
+    ],
+    website: "https://balboa.yurinas.com/",
+    videos: [
+      { id: "0va2mWJ8NtQ", title: "Great Lakes Balboa Escape 2026, Advanced Shuffle finals: Yurina and Micah" },
+      { id: "_IvNovUzN0w", title: "NYC Bal Week 2026, competition footage: Yurina Shin" },
+    ],
+    classes: true,
+    privates: true,
+  },
 ];
