@@ -3,7 +3,6 @@
 ### Additional Private Lesson Instructors
 
 - [Rafal Pustelny](https://www.youshouldbedancing.nyc/rafal-pustelny)
-- [Yurina Shin](https://www.youshouldbedancing.nyc/yurina-shin)
 
 ## Lindy Hop Studios
 

@@ -126,4 +126,24 @@ export default [
     classes: true,
     privates: true,
   },
+  {
+    id: "yurina-shin",
+    name: "Yurina Shin",
+    url: "https://balboa.yurinas.com/",
+    photo: "/images/yurina-shin.jpg",
+    alt: "Yurina Shin smiling on a rooftop, with the city behind",
+    details: [
+      "<p class=\"instructor-card__contact\"><a href=\"mailto:yurinas@gmail.com\">yurinas@gmail.com</a><br /><span class=\"instructor-card__contact-note\">You can also reach Yurina on Facebook Messenger.</span></p>",
+      "<p><strong>Favorite Balboa song</strong><br /><em>“Rigamarole”</em></p>",
+      "<p><strong>Tagline</strong><br /><em>Feel the music, tune into your body, and let yourself play.</em></p>",
+    ],
+    website: "https://balboa.yurinas.com/",
+    bio: { url: "https://www.youshouldbedancing.nyc/yurina-shin" },
+    videos: [
+      { id: "Qyb9ipOlga0", title: "CalBal Classic 2025, Advanced Mixed Couples finals: Yurina and PJ" },
+      { id: "C8HVA7k_2AI", title: "CalBal Classic 2023, Open Mixed Couples finals: Yurina and Albert" },
+    ],
+    classes: true,
+    privates: true,
+  },
 ];
