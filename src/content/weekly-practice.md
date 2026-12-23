@@ -1,3 +1,5 @@
+<p data-from="2027-01-06T20:00" data-then=""><strong style="display: block; padding: 1rem 1.1rem; color: var(--burgundy-dark); background: rgba(131, 43, 66, 0.07); border-left: 3px solid var(--burgundy);">No practice on Wednesday, December 23: the space we rent cancelled on us. There’s also no practice on December 30. We’re back Wednesday, January 6, 8–10pm.</strong></p>
+
 ## Details
 
 **Where:** New Yorker Hotel, 481 8th Ave (34th and 8th Ave). [This video](https://www.youtube.com/shorts/klBgAfA0-Z4) describes how to get into the studio. The studio is in the basement of the hotel directly to the left of the fitness studio.
