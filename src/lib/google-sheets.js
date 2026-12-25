@@ -10,6 +10,30 @@ let cachedToken = null; // { token, expiresAt, email }
 
 const encoder = new TextEncoder();
 
+// Google sometimes has a brief hiccup. Sign-ins and reads are safe to repeat, so
+// they get three tries, a moment apart, before giving up. Writes are never
+// repeated: a write that seemed to fail may have gone through.
+const TRIES = 3;
+const TRY_TIMEOUT_MS = 4000;
+const RETRY_WAIT_MS = 400; // then three times as long, plus a little randomness
+
+async function fetchJsonWithRetry(url, init) {
+  for (let attempt = 1; ; attempt += 1) {
+    const lastTry = attempt === TRIES;
+    try {
+      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(TRY_TIMEOUT_MS) });
+      const temporary = response.status === 429 || response.status >= 500;
+      if (!temporary || lastTry) return { response, data: await response.json() };
+      await response.body?.cancel();
+      console.warn(`Google returned ${response.status}; trying again (${attempt} of ${TRIES})`);
+    } catch (error) {
+      if (lastTry) throw error;
+      console.warn(`Could not reach Google; trying again (${attempt} of ${TRIES})`, error);
+    }
+    await new Promise((resolve) => setTimeout(resolve, RETRY_WAIT_MS * 3 ** (attempt - 1) + Math.random() * 200));
+  }
+}
+
 function base64Url(bytes) {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -51,12 +75,11 @@ async function getAccessToken(env) {
   const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', signingKey, encoder.encode(`${header}.${claims}`));
   const assertion = `${header}.${claims}.${base64Url(new Uint8Array(signature))}`;
 
-  const response = await fetch(TOKEN_URL, {
+  const { response, data } = await fetchJsonWithRetry(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
   });
-  const data = await response.json();
   if (!response.ok) throw new Error(`Google auth failed: ${data.error_description || data.error || response.status}`);
 
   cachedToken = { token: data.access_token, expiresAt: Date.now() + data.expires_in * 1000, email: key.client_email };
@@ -65,11 +88,20 @@ async function getAccessToken(env) {
 
 async function sheetsFetch(env, path, init = {}) {
   const token = await getAccessToken(env);
-  const response = await fetch(`${SHEETS_URL}/${path}`, {
+  const url = `${SHEETS_URL}/${path}`;
+  const request = {
     ...init,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...init.headers },
-  });
-  const data = await response.json();
+  };
+  const isRead = !init.method || init.method === 'GET';
+  let response;
+  let data;
+  if (isRead) {
+    ({ response, data } = await fetchJsonWithRetry(url, request));
+  } else {
+    response = await fetch(url, request);
+    data = await response.json();
+  }
   if (!response.ok) throw new Error(`Google Sheets error: ${data.error?.message || response.status}`);
   return data;
 }

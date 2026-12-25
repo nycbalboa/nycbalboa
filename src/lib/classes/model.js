@@ -372,73 +372,81 @@ export function buildClasses(
 // on every visit. Counts can lag by up to a minute; checkout and the organizer
 // pages always read fresh. Two layers: this server instance's memory, then
 // Cloudflare's cache (shared by instances in the same data center).
+//
+// Each read is also kept as a backup for a day. It's only used when Google can't
+// be reached, so visitors see a slightly old schedule instead of an error.
 const CACHE_SECONDS = 60;
-const STALE_IF_ERROR_SECONDS = 600; // if Google is unreachable, reuse a read up to 10 minutes old
+const BACKUP_SECONDS = 24 * 60 * 60;
 const EDGE_CACHE_KEY = 'https://nycbalboa.com/__internal/classes-sheet-cache'; // + ?sheet=<id>, so a preview's test sheet never mixes with the live one
-let memory = null; // { raw, at }
-let inflight = null;
+let memory = null; // { raw, at, sheetId }
 // Bumped whenever the site writes to the sheet, so a read that started before
 // the write isn't saved as the cached copy when it finishes.
 let generation = 0;
 
 const edgeKeyFor = (sheetId) => `${EDGE_CACHE_KEY}?sheet=${encodeURIComponent(sheetId)}`;
+const backupKeyFor = (sheetId) => `${edgeKeyFor(sheetId)}&copy=backup`;
 
 function edgeCache() {
   return typeof caches !== 'undefined' && caches.default ? caches.default : null;
 }
 
+// A saved { raw, at, sheetId } if there is one and it's young enough, else null.
+async function readSaved(key, maxAgeSeconds) {
+  try {
+    const hit = await edgeCache()?.match(key);
+    const saved = hit ? await hit.json() : null;
+    return saved && Date.now() - saved.at < maxAgeSeconds * 1000 ? saved : null;
+  } catch {
+    return null; // Cache trouble just means there's no copy.
+  }
+}
+
+async function save(key, copy, seconds) {
+  const headers = { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${seconds}` };
+  await edgeCache()?.put(key, new Response(JSON.stringify(copy), { headers })).catch(() => {});
+}
+
+// Saved copies keep only the Registrations columns that countRegistrations()
+// uses (series, role, mode, status, type), never names, emails or notes.
+const COUNTED_COLUMNS = [1, 2, 10, 11, 16];
+const REGISTRATIONS = SHEET_RANGES.findIndex((range) => range.startsWith('Registrations!'));
+const withoutPersonalDetails = (raw) =>
+  raw.map((rows, i) =>
+    i === REGISTRATIONS ? rows.map((row) => row.map((cell, column) => (COUNTED_COLUMNS.includes(column) ? cell : ''))) : rows
+  );
+
 async function readSheetCached(env, readFresh) {
   const sheetId = classesSheetId(env);
-  const edgeKey = edgeKeyFor(sheetId);
-  const now = Date.now();
-  if (memory && memory.sheetId === sheetId && now - memory.at < CACHE_SECONDS * 1000) return memory.raw;
+  const fromMemory = (seconds) => (memory?.sheetId === sheetId && Date.now() - memory.at < seconds * 1000 ? memory : null);
 
-  const edge = edgeCache();
-  if (edge) {
-    try {
-      const hit = await edge.match(edgeKey);
-      if (hit) {
-        const cached = await hit.json();
-        if (now - cached.at < CACHE_SECONDS * 1000) {
-          memory = { ...cached, sheetId };
-          return cached.raw;
-        }
-      }
-    } catch {
-      // Cache trouble just means a fresh read.
-    }
+  const recent = fromMemory(CACHE_SECONDS) ?? (await readSaved(edgeKeyFor(sheetId), CACHE_SECONDS));
+  if (recent) {
+    memory = recent;
+    return recent.raw;
   }
 
-  // One read at a time per instance, however many visitors arrive at once.
-  inflight ??= (async () => {
-    const startedAt = generation;
-    try {
-      const raw = await readFresh();
-      if (startedAt !== generation) return raw; // the sheet changed meanwhile: use it, don't cache it
-      memory = { raw, at: Date.now(), sheetId };
-      if (edge) {
-        const body = JSON.stringify(memory);
-        await edge
-          .put(edgeKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${CACHE_SECONDS}` } }))
-          .catch(() => {});
-      }
-      return raw;
-    } catch (error) {
-      if (memory && memory.sheetId === sheetId && Date.now() - memory.at < STALE_IF_ERROR_SECONDS * 1000) {
-        console.warn('classes sheet read failed; using a recent copy', error);
-        return memory.raw;
-      }
-      throw error;
-    } finally {
-      inflight = null;
-    }
-  })();
-  return inflight;
+  // Each visit does its own read: Cloudflare can cancel a visit's work when the
+  // visitor leaves, so visits must not wait on each other's reads.
+  const startedAt = generation;
+  let raw;
+  try {
+    raw = withoutPersonalDetails(await readFresh());
+  } catch (error) {
+    const backup = fromMemory(BACKUP_SECONDS) ?? (await readSaved(backupKeyFor(sheetId), BACKUP_SECONDS));
+    if (!backup) throw error;
+    console.warn(`classes sheet read failed; using the copy from ${new Date(backup.at).toISOString()}`, error);
+    return backup.raw;
+  }
+  if (startedAt !== generation) return raw; // the sheet changed meanwhile: use it, don't cache it
+  const copy = { raw, at: Date.now(), sheetId };
+  memory = copy;
+  await Promise.all([save(edgeKeyFor(sheetId), copy, CACHE_SECONDS), save(backupKeyFor(sheetId), copy, BACKUP_SECONDS)]);
+  return raw;
 }
 
 // After the site itself writes to the sheet, stop serving the old copy: drop
 // this instance's copy and Cloudflare's shared one (in this data center), so
-// the next visit reads fresh counts.
+// the next visit reads fresh counts. The backup stays, in case that read fails.
 export async function forgetCachedSheet(env) {
   memory = null;
   generation += 1;
