@@ -720,10 +720,9 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
     </script>
     <script is:inline>
       // Words that change on a date, with no redeploy (pages are static):
-      // <span data-from="2026-12-23T21:30" data-then="8–10pm">7:30–9:30pm</span>
+      // <span data-from="2027-01-06T20:00" data-then="">No practice on December 30.</span>
       // shows data-then from that moment on (New York time; the time part is
-      // optional). Used for the Wednesday Practice time, which becomes 8–10pm
-      // after the Dec 23, 2026 practice (Christmas week is cancelled).
+      // optional). Used for Wednesday Practice notices that expire by themselves.
       (function () {
         var p = {};
         new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })

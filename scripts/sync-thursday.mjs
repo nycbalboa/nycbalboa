@@ -36,7 +36,7 @@ const SHEET_ID = '1457_9_HazwveO4VX_xu6pF9KRnpHneXE3q-nsNK3dug'; // shared with 
 const TIMEZONE = 'America/New_York';
 const SOURCE_TAG = 'thursday-practice'; // stable id/tag namespace — kept as-is so the moved-day events reconcile against existing ones instead of churning
 const SUMMARY = 'Balboa Practice'; // day-neutral: correct whether a row is a Thursday or a Wednesday (the practice moved to Wednesdays in Sept)
-const DEFAULT_TIME = { start: '19:30', end: '21:30' }; // fallback if a row's Time is blank/unparseable
+const DEFAULT_TIME = { start: '20:00', end: '22:00' }; // fallback if a row's Time is blank/unparseable
 
 const APPLY = process.argv.includes('--apply');
 const CANCELLED_PREFIX = 'CANCELLED – ';
@@ -91,7 +91,7 @@ function parseOneTime(t) {
   return { h: +m[1], min: m[2] ? +m[2] : 0, ap: m[3] ? m[3].toLowerCase() : null };
 }
 
-// "7:30pm-9:30pm" → { start: "19:30", end: "21:30" }. am/pm carries across the dash.
+// "8pm-10pm" → { start: "20:00", end: "22:00" }. am/pm carries across the dash.
 function parseTimeRange(s) {
   const parts = (s || '').split(/[-–—]/);
   if (parts.length < 2) return null;
