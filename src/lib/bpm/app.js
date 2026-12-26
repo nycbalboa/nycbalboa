@@ -282,6 +282,8 @@ function renderParts() {
   $('#remove-part').hidden = !many;
   $('#parts-hint').hidden = many;
   $('#add-part').disabled = parts.length >= 8;
+  // Make it plain that one press builds every part, in order, as one playlist.
+  $('#build').textContent = many ? `Build playlist (all ${parts.length} parts, ${formatMinutes(total)})` : 'Build playlist';
 }
 function formatMinutes(m) {
   return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
