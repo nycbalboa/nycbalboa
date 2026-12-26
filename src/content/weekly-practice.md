@@ -1,10 +1,10 @@
-<p data-from="2027-01-06T20:00" data-then=""><strong style="display: block; padding: 1rem 1.1rem; color: var(--burgundy-dark); background: rgba(131, 43, 66, 0.07); border-left: 3px solid var(--burgundy);"><span data-from="2026-12-23T21:30" data-then="">New location for Wednesday, December 23 only: Studio 797, Studio 2, at 797 8th Ave (<a href="https://maps.app.goo.gl/2dk3tYfzsn1vxtyk9">map</a>), 7:30–9:30pm. We’re not at the New Yorker Hotel that night. </span>No practice on December 30. We’re back at the New Yorker Hotel on Wednesday, January 6, 8–10pm.</strong></p>
+<p data-from="2027-01-06T20:00" data-then=""><strong style="display: block; padding: 1rem 1.1rem; color: var(--burgundy-dark); background: rgba(131, 43, 66, 0.07); border-left: 3px solid var(--burgundy);">No practice on December 30. We’re back at the New Yorker Hotel on Wednesday, January 6, 8–10pm.</strong></p>
 
 ## Details
 
 **Where:** New Yorker Hotel, 481 8th Ave (34th and 8th Ave). [This video](https://www.youtube.com/shorts/klBgAfA0-Z4) describes how to get into the studio. The studio is in the basement of the hotel directly to the left of the fitness studio.
 
-**When:** Wednesdays <span data-from="2026-12-23T21:30" data-then="8–10pm">7:30–9:30pm (8–10pm from January 6)</span>
+**When:** Wednesdays 8–10pm
 
 **Cost:** $5–$10 (whatever you want). Feel free to look around the room and divide the cost of the space by the number of people and pay that. You are welcome to pay more if you feel like it but no pressure.
 
