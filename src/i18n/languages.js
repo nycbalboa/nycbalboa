@@ -7,7 +7,8 @@
 export const LANGUAGES = [
   { code: 'en', tag: 'en', short: 'EN', name: 'English', locale: 'en-US' },
   { code: 'es', tag: 'es', short: 'ES', name: 'Español', locale: 'es-US' },
-  { code: 'zh', tag: 'zh-Hans', short: '中文', name: '简体中文', locale: 'zh-CN' },
+  { code: 'zh', tag: 'zh-Hans', short: '简中', name: '简体中文', locale: 'zh-CN' },
+  { code: 'zh-Hant', tag: 'zh-Hant', short: '繁中', name: '繁體中文', locale: 'zh-TW' },
   { code: 'ja', tag: 'ja', short: '日本語', name: '日本語', locale: 'ja-JP' },
   { code: 'ko', tag: 'ko', short: '한국어', name: '한국어', locale: 'ko-KR' },
   { code: 'fr', tag: 'fr', short: 'FR', name: 'Français', locale: 'fr-FR' },
