@@ -78,7 +78,7 @@ const nextWeek = series?.weeks.find((week) => week.endsAt > new Date());
       <ul>
         {partner && <li><strong>Balboa 2</strong> starts {longDay(partner.firstClass)}. You’re registered for both.</li>}
         <li><strong>What we’ll cover:</strong> see the <a href="/curriculum">curriculum</a>.</li>
-        {venue && <li><strong>Where:</strong> {venue}. <a href="/weekly-practice">How to find the studio</a>.</li>}
+        {venue && <li><strong>Where:</strong> <span translate="no">{venue}</span>. <a href="/weekly-practice">How to find the studio</a>.</li>}
         <li><strong>Wear:</strong> comfortable clothes and shoes that slide a little on a wood floor.</li>
         <li><strong>Stay after class</strong> for <a href="/weekly-practice">Wednesday Practice</a> to try out what you learned.</li>
         {joinedList && <li>You’re on our email list for future classes and events.</li>}

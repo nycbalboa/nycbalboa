@@ -1,5 +1,7 @@
 ---
 import CopyEmail from '../components/CopyEmail.astro';
+import LanguageMenu from '../components/LanguageMenu.astro';
+import { LANGUAGES, STORAGE_KEY } from '../i18n/languages.js';
 
 // app: which home screen app this page installs as. 'site' is NYC Balboa (opens
 // the homepage); 'desk' is the organizers' Bal Desk (opens the door desk); 'bpm' is
@@ -12,6 +14,9 @@ const APPS = {
   bpm: { manifest: '/bpm.webmanifest', icon: '/icons/bpm-apple-touch-icon.png', title: 'BPM Practice', label: 'BPM Practice' },
 };
 const homeApp = APPS[app] ?? APPS.site;
+// The language menu is for the public site, not the organizers' desk or /bpm.
+const hasLanguages = homeApp === APPS.site;
+const languageTags = Object.fromEntries(LANGUAGES.map(({ code, tag }) => [code, tag]));
 const currentPath = Astro.url.pathname;
 const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.startsWith(href);
 ---
@@ -35,6 +40,27 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
     <meta name="theme-color" content="#fffdf8" />
     <meta name="apple-mobile-web-app-title" content={homeApp.title} />
     <title>{title}</title>
+    {hasLanguages && (
+      <script is:inline define:vars={{ languageTags, STORAGE_KEY }}>
+        // Before anything shows: a link's ?lang=es wins, then the saved choice.
+        // The page stays blank for a moment while its words load, so nobody sees
+        // English flash by (never longer than 2 seconds).
+        (function () {
+          var root = document.documentElement;
+          var saved = null;
+          try { saved = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+          var asked = new URLSearchParams(location.search).get('lang');
+          var known = function (code) { return Object.prototype.hasOwnProperty.call(languageTags, code || ''); };
+          var code = known(asked) ? asked : known(saved) ? saved : 'en';
+          if (known(asked)) { try { localStorage.setItem(STORAGE_KEY, code); } catch (e) {} }
+          root.dataset.language = code;
+          if (code === 'en') return;
+          root.lang = languageTags[code];
+          root.classList.add('language-loading');
+          setTimeout(function () { root.classList.remove('language-loading'); }, 2000);
+        })();
+      </script>
+    )}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet" />
@@ -90,7 +116,7 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 2rem;
+        gap: 1.25rem;
       }
 
       header a.site-name {
@@ -126,22 +152,23 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
         display: flex;
         align-items: center;
         min-height: 5rem;
-        padding: 0 0.7rem;
+        padding: 0 0.6rem;
         color: var(--muted);
         text-decoration: none;
         font-size: 0.82rem;
         font-weight: 700;
         letter-spacing: 0.075em;
         text-transform: uppercase;
+        white-space: nowrap;
         transition: color 0.2s ease;
       }
 
       nav a::after {
         content: '';
         position: absolute;
-        right: 0.7rem;
+        right: 0.6rem;
         bottom: 0.85rem;
-        left: 0.7rem;
+        left: 0.6rem;
         height: 2px;
         background: var(--burgundy);
         transform: scaleX(0);
@@ -168,7 +195,7 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
         flex: 0 0 auto;
         align-items: center;
         gap: 0.45rem;
-        margin-left: -1rem;
+        margin-left: -0.25rem;
         padding: 0.55rem 1rem;
         color: var(--paper-light);
         font-size: 0.8rem;
@@ -496,7 +523,51 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
         fill: currentColor;
       }
 
-      @media (max-width: 760px) {
+      /* ---- Other languages (src/i18n) ---- */
+
+      :global(html.language-loading) body {
+        visibility: hidden;
+      }
+
+      /* A line that only makes sense on a translated page. */
+      :global(.translation-note) {
+        padding: 0.8rem 1rem;
+        color: var(--burgundy-dark);
+        background: rgba(131, 43, 66, 0.07);
+        border-left: 3px solid var(--burgundy);
+      }
+
+      :global(html[lang='en'] .translation-note) {
+        display: none;
+      }
+
+      /* Headings are set tight for English. Chinese, Japanese and Korean
+         characters need room, and longer words need more width. */
+      :global(html:not([lang='en'])) main :global(h1) {
+        max-width: 20ch;
+        letter-spacing: -0.02em;
+        line-height: 1.08;
+        overflow-wrap: break-word;
+        white-space: normal !important;
+      }
+
+      :global(html:is([lang^='zh'], [lang='ja'], [lang='ko'])) :global(:is(h1, h2, h3, p, a, span, button, label, legend, dt)) {
+        letter-spacing: 0 !important;
+      }
+
+      :global(html:is([lang^='zh'], [lang='ja'], [lang='ko'])) main :global(h1) {
+        font-size: clamp(2.4rem, 7vw, 4.4rem);
+        line-height: 1.2;
+      }
+
+      :global(html[lang='ko']) body {
+        word-break: keep-all;
+        overflow-wrap: break-word;
+      }
+
+      /* The full menu needs a wide screen, more so in Spanish or French; below
+         that it folds behind the menu button. */
+      @media (max-width: 1180px) {
         header {
           padding: 0.8rem 1rem;
         }
@@ -519,7 +590,7 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
         }
 
         .nav-toggle {
-          order: 3;
+          order: 4;
         }
 
         .nav-toggle {
@@ -544,7 +615,8 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
         }
 
         nav[data-open="true"] {
-          max-height: 24rem;
+          max-height: min(32rem, calc(100vh - 5rem));
+          overflow-y: auto;
           visibility: visible;
         }
 
@@ -562,7 +634,48 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
         nav a[aria-current="page"] {
           background: rgba(131, 43, 66, 0.08);
         }
+      }
 
+      @media (max-width: 480px) {
+        .header-inner {
+          gap: 0.5rem;
+        }
+
+        header a.site-name {
+          gap: 0.55rem;
+          font-size: 1.3rem;
+        }
+
+        .classes-pill {
+          padding: 0.5rem 0.75rem;
+          letter-spacing: 0.04em;
+        }
+
+        .classes-pill__dot {
+          display: none;
+        }
+      }
+
+      @media (max-width: 359px) {
+        header {
+          padding-inline: 0.6rem;
+        }
+
+        .site-mark {
+          display: none;
+        }
+
+        header a.site-name {
+          font-size: 1.1rem;
+        }
+
+        .classes-pill {
+          padding-inline: 0.55rem;
+          font-size: 0.72rem;
+        }
+      }
+
+      @media (max-width: 760px) {
         main {
           width: min(100% - 2rem, 64rem);
           padding-top: 3.5rem;
@@ -595,6 +708,7 @@ const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.star
           <a href="/contact" aria-current={isActive('/contact') ? 'page' : undefined}>Contact</a>
         </nav>
         <a href="/classes" class="classes-pill" aria-current={isActive('/classes') ? 'page' : undefined}><span class="classes-pill__dot" aria-hidden="true"></span>Classes</a>
+        {hasLanguages && <LanguageMenu />}
       </div>
     </header>
     <script>
