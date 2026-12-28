@@ -28,7 +28,7 @@ const teacherLine = names.length === 0 ? '' : names.length === 1 ? names[0] : `$
   <h3>{series.title}</h3>
   {featured && <p class="series-card__starts">{series.started ? `Started ${longDay(series.firstClass)}` : `Starts ${longDay(series.firstClass)}`}</p>}
   <p class="series-card__when">Wednesdays {timeRange(first.startsAt, first.endsAt)} · {monthDay(series.firstClass)} – {monthDay(last.startsAt)}</p>
-  {teacherLine && <p class="series-card__who">With {teacherLine}</p>}
+  {teacherLine && <p class="series-card__who">With <span translate="no">{teacherLine}</span></p>}
   {series.level === 1 && <p class="series-card__start">New to Balboa? Start here.</p>}
   {series.level === 2 && <p class="series-card__who">After Balboa 1, or if you know its material</p>}
   <p class="series-card__price">

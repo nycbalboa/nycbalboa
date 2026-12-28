@@ -243,7 +243,7 @@ try {
         <div class="register register--closed">
           <h3>Registration closed</h3>
           {problem && <p class="message message--problem" role="alert">{problem}</p>}
-          <p>This series is underway, so it’s no longer taking sign-ups.{nextOpen.length > 0 && ' Sign up for the next one:'}</p>
+          <p>This series is underway, so it’s no longer taking sign-ups.{nextOpen.length > 0 && <span> Sign up for the next one:</span>}</p>
           {nextOpen.length > 0 ? (
             <ul class="next-series">
               {nextOpen.map((s) => (
@@ -359,9 +359,9 @@ try {
             <button class="button" type="submit">Continue to payment</button>
             <p class="fine">
               Secure checkout by Stripe. No account needed: pay with a card, Apple Pay or Google Pay.
-              {series.pricing === 'advance' && ` Advance prices end at ${clockTime(series.advanceEndsAt)} on ${shortDay(series.advanceEndsAt)}.`}
-              {series.pricing === 'door' && ` Registration stays open until ${clockTime(series.registrationClosesAt)} on ${shortDay(series.registrationClosesAt)}.`}
-              {!stripeConfigured(env) && ' (Preview: Stripe isn’t connected yet.)'}
+              {series.pricing === 'advance' && <span> Advance prices end at {clockTime(series.advanceEndsAt)} on {shortDay(series.advanceEndsAt)}.</span>}
+              {series.pricing === 'door' && <span> Registration stays open until {clockTime(series.registrationClosesAt)} on {shortDay(series.registrationClosesAt)}.</span>}
+              {!stripeConfigured(env) && <span> (Preview: Stripe isn’t connected yet.)</span>}
             </p>
           </form>
         )}

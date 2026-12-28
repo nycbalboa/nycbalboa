@@ -1,0 +1,135 @@
+---
+// The language menu at the top right of every public page. Languages are listed
+// in src/i18n/languages.js; the words are in src/i18n/<code>.json.
+import { LANGUAGES } from '../i18n/languages.js';
+---
+<div class="language" data-language-menu translate="no">
+  <button type="button" class="language__button" aria-expanded="false" aria-controls="language-list" aria-label="Language: English (EN)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle>
+      <path d="M3 12h18M12 3c2.6 2.5 3.9 5.500 3.900 9s-1.300 6.500-3.900 9c-2.600-2.500-3.900-5.500-3.900-9s1.300-6.500 3.900-9z"></path>
+    </svg>
+    <span data-language-short>EN</span>
+  </button>
+  <ul class="language__list" id="language-list" hidden>
+    {LANGUAGES.map((language) => (
+      <li>
+        <a href={`?lang=${language.code}`} data-code={language.code} lang={language.tag} hreflang={language.tag} rel="nofollow" aria-current={language.code === 'en' ? 'true' : undefined}>{language.name}</a>
+      </li>
+    ))}
+  </ul>
+</div>
+
+<script>
+  import '../i18n/client.js';
+</script>
+
+<style>
+  .language {
+    position: relative;
+    flex: 0 0 auto;
+  }
+
+  .language__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding: 0 0.7rem;
+    color: var(--burgundy-dark);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    background: transparent;
+    border: 1px solid rgba(131, 43, 66, 0.2);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .language__button:hover,
+  .language__button[aria-expanded='true'] {
+    background: rgba(131, 43, 66, 0.07);
+    border-color: rgba(131, 43, 66, 0.45);
+  }
+
+  .language__button:focus-visible,
+  .language__list a:focus-visible {
+    outline: 3px solid var(--burgundy);
+    outline-offset: 2px;
+  }
+
+  .language__button svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    flex: 0 0 auto;
+  }
+
+  .language__list {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    z-index: 20;
+    min-width: 11rem;
+    margin: 0;
+    padding: 0.4rem;
+    list-style: none;
+    background: var(--paper-light);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--burgundy);
+    border-radius: 0.4rem;
+    box-shadow: var(--shadow);
+  }
+
+  .language__list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.75rem;
+    padding: 0 0.8rem;
+    color: var(--ink);
+    font-size: 1rem;
+    text-decoration: none;
+    border-radius: 0.25rem;
+  }
+
+  .language__list a:hover {
+    background: rgba(131, 43, 66, 0.07);
+  }
+
+  .language__list a[aria-current] {
+    color: var(--burgundy);
+    font-weight: 700;
+  }
+
+  .language__list a[aria-current]::after {
+    content: '✓';
+    content: '✓' / '';
+  }
+
+  @media (max-width: 1180px) {
+    .language {
+      order: 3;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .language__button {
+      width: 2.75rem;
+      padding: 0;
+      border-radius: 0.5rem;
+    }
+
+    .language__button span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+</style>

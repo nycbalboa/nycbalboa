@@ -50,6 +50,8 @@ The site sets only a few cookies, all needed for it to work:
 
 Stripe sets its own cookies on its checkout page.
 
+If you pick a language from the menu, your browser remembers it on your device.
+
 ## Sharing
 
 We don’t sell or rent your information, and we don’t share it with anyone except the services that make the site work: Stripe (payments), Google (the class sheet and Google sign-in), Cloudflare (hosting) and Resend (which sends our welcome email and keeps our email list). Teachers and organizers see the class list so they can run the class.
