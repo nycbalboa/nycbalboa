@@ -8,7 +8,7 @@
 import { compiledContent, rawContent } from '../../content/welcome-email.md';
 import { batchUpdate, safeCell } from '../google-sheets.js';
 import { classesSheetId, CONTACT_EMAIL, isPreview, TIME_ZONE, WELCOME_BCC_EMAIL } from './config.js';
-import { formatDate, loadClasses, timeRange } from './model.js';
+import { formatDate, loadClasses, movedWeeks, timeRange } from './model.js';
 
 const FROM = `NYC Balboa <${CONTACT_EMAIL}>`;
 const SITE = 'https://nycbalboa.com';
@@ -60,7 +60,14 @@ export function buildWelcomeEmail({ name, role, rate, series, settings, online, 
     .map((l) => `<li><strong>${escapeHtml(l.label)}:</strong> ${escapeHtml(l.dates)}${l.skipped ? ` (${escapeHtml(l.skipped)})` : ''}</li>`)
     .join('')}</ul>`;
 
+  // Classes to come that are at a different studio than usual.
+  const moved = series.flatMap((s) => movedWeeks(s)).map((week) => ({
+    label: `Different studio on ${formatDate(week.startsAt, { weekday: 'long', month: 'long', day: 'numeric' })} only:`,
+    venue: week.venue,
+  }));
+
   const values = {
+    moved: moved.map((m) => `${m.label} ${m.venue}.`).join('\n'),
     first_name: firstName(name),
     class: className,
     role: String(role ?? '').toLowerCase(),
@@ -85,6 +92,7 @@ export function buildWelcomeEmail({ name, role, rate, series, settings, online, 
   let body = compiledContent()
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<p>\s*\{\{schedule\}\}\s*<\/p>/g, scheduleHtml)
+    .replace(/<p>\s*\{\{moved\}\}\s*<\/p>/g, moved.map((m) => `<p><strong>${escapeHtml(m.label)}</strong> ${venueLink(m.venue)}.</p>`).join(''))
     .replace(/<p>\s*\{\{(\w+)\}\}\s*<\/p>/g, (_, key) => (values[key] ? `<p>${escapeHtml(values[key])}</p>` : ''))
     .replace(/\{\{(\w+)\}\}/g, (_, key) => (key === 'venue' ? venueLink(values.venue) : escapeHtml(values[key] ?? '')))
     .replace(/<p>\s*<\/p>/g, '')

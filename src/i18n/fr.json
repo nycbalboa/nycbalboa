@@ -507,5 +507,10 @@
   "Sign up and details: <1/>": "Inscription et détails : <1/>",
   "More info: <1/>": "Plus d’infos : <1/>",
   "Cancelled": "Annulé",
-  "<1>Weekly Practice</1> — Weekly drop-in Balboa practice session": "<1>Pratique hebdo</1> : pratique de Balboa chaque semaine, sans inscription"
+  "<1>Weekly Practice</1> — Weekly drop-in Balboa practice session": "<1>Pratique hebdo</1> : pratique de Balboa chaque semaine, sans inscription",
+  "On {1} only, class and practice are at a different studio: <1>Ripley-Grier Studios, {2} West 38th St, #{3}</1>. Bring a photo ID, you need one to get in. We're back at the New Yorker Hotel on {4}.": "Le {1} uniquement, le cours et la pratique ont lieu dans un autre studio : <1>Ripley-Grier Studios, {2} West 38th St, #{3}</1>. Apportez une pièce d’identité avec photo, elle est exigée à l’entrée. On revient au New Yorker Hotel le {4}.",
+  "📍 New Yorker Hotel (<1>video: how to get into the space</1>)<2><3>. {1} only: Ripley-Grier Studios, {2} West 38th St, #{3}. Bring a photo ID.</3></2>": "📍 New Yorker Hotel (<1>vidéo : comment accéder à la salle</1>)<2><3>. Le {1} uniquement : Ripley-Grier Studios, {2} West 38th St, #{3}. Apportez une pièce d’identité avec photo.</3></2>",
+  "{1} only: Ripley-Grier Studios, {2} West 38th St, #{3}. Bring a photo ID.": "Le {1} uniquement : Ripley-Grier Studios, {2} West 38th St, #{3}. Apportez une pièce d’identité avec photo.",
+  "{1} only:": "Le {1} uniquement :",
+  "<1>Different studio on {1} only:</1> <2/>.": "<1>Autre studio le {1} uniquement :</1> <2/>."
 }

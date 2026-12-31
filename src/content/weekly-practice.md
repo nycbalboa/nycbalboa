@@ -1,4 +1,4 @@
-<p data-from="2027-01-06T20:00" data-then=""><strong style="display: block; padding: 1rem 1.1rem; color: var(--burgundy-dark); background: rgba(131, 43, 66, 0.07); border-left: 3px solid var(--burgundy);">No practice on December 30. We’re back at the New Yorker Hotel on Wednesday, January 6, 8–10pm.</strong></p>
+<p data-from="2027-01-06T22:00" data-then=""><strong style="display: block; padding: 1rem 1.1rem; color: var(--burgundy-dark); background: rgba(131, 43, 66, 0.07); border-left: 3px solid var(--burgundy);">On Wednesday, January 6 only, class and practice are at a different studio: <a style="color: inherit;" href="https://www.google.com/maps/search/?api=1&query=305+West+38th+St+New+York">Ripley-Grier Studios, 305 West 38th St, #206</a>. Bring a photo ID, you need one to get in. We’re back at the New Yorker Hotel on January 13.</strong></p>
 
 ## Details
 

@@ -12,6 +12,7 @@
     <p class="path-label">One hour a week for six weeks</p>
     <h2>Join a beginner series with NYC Balboa</h2>
     <p>Every Wednesday, 7–8pm, in the Wednesday Practice studio at the New Yorker Hotel. Beginner Balboa 1 and Beginner Balboa 2 take turns, so a new Balboa 1 starts every 12 weeks.</p>
+    <p data-from="2027-01-06T22:00" data-then=""><strong>January 6 only: Ripley-Grier Studios, 305 West 38th St, #206. Bring a photo ID.</strong></p>
     <ul class="path-benefits">
       <li>Learn a little each week, with time to practice in between</li>
       <li>Pay for the 6-week series, with student prices, or save with the Balboa 1 + 2 bundle</li>

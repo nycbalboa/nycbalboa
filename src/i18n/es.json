@@ -507,5 +507,10 @@
   "Sign up and details: <1/>": "Inscripción y detalles: <1/>",
   "More info: <1/>": "Más información: <1/>",
   "Cancelled": "Cancelado",
-  "<1>Weekly Practice</1> — Weekly drop-in Balboa practice session": "<1>Práctica semanal</1>: práctica de Balboa cada semana, sin inscripción"
+  "<1>Weekly Practice</1> — Weekly drop-in Balboa practice session": "<1>Práctica semanal</1>: práctica de Balboa cada semana, sin inscripción",
+  "On {1} only, class and practice are at a different studio: <1>Ripley-Grier Studios, {2} West 38th St, #{3}</1>. Bring a photo ID, you need one to get in. We're back at the New Yorker Hotel on {4}.": "Solo el {1}, la clase y la práctica son en otro salón: <1>Ripley-Grier Studios, {2} West 38th St, #{3}</1>. Trae una identificación con foto: la necesitas para entrar. Volvemos al New Yorker Hotel el {4}.",
+  "📍 New Yorker Hotel (<1>video: how to get into the space</1>)<2><3>. {1} only: Ripley-Grier Studios, {2} West 38th St, #{3}. Bring a photo ID.</3></2>": "📍 New Yorker Hotel (<1>video: cómo llegar al salón</1>)<2><3>. Solo el {1}: Ripley-Grier Studios, {2} West 38th St, #{3}. Trae una identificación con foto.</3></2>",
+  "{1} only: Ripley-Grier Studios, {2} West 38th St, #{3}. Bring a photo ID.": "Solo el {1}: Ripley-Grier Studios, {2} West 38th St, #{3}. Trae una identificación con foto.",
+  "{1} only:": "Solo el {1}:",
+  "<1>Different studio on {1} only:</1> <2/>.": "<1>Otro salón solo el {1}:</1> <2/>."
 }

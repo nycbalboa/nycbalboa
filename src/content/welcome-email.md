@@ -10,6 +10,7 @@
     {{time}}        the class time from the Settings tab, like 7–8pm
     {{schedule}}    the class dates (both series for the bundle)
     {{venue}}       the venue from the Settings tab of the classes sheet
+    {{moved}}       a line for each class at a different studio (from the Weeks tab)
     {{student}}     a line about bringing a student ID (only for Student rate)
     {{receipt}}     a line saying Stripe sends the receipt (only for online payments)
   The subject line is in src/lib/classes/welcome-email.js.
@@ -22,6 +23,8 @@ Welcome to {{class}}! You're registered as a **{{role}}**. We can't wait to danc
 **When:** Wednesdays, {{time}}.
 
 {{schedule}}
+
+{{moved}}
 
 **Where:** {{venue}}. [This short video](https://www.youtube.com/shorts/klBgAfA0-Z4) shows how to find the studio: it's in the hotel's basement, just left of the fitness studio.
 

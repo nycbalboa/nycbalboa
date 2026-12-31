@@ -5,7 +5,7 @@
 export const prerender = false;
 
 import Layout from '../../layouts/Layout.astro';
-import { loadClasses, longDay, timeRange } from '../../lib/classes/model.js';
+import { loadClasses, longDay, movedWeeks, timeRange } from '../../lib/classes/model.js';
 import { getEnv } from '../../lib/classes/env.js';
 import CopyEmail from '../../components/CopyEmail.astro';
 import { recordStripeRegistration } from '../../lib/classes/registrations.js';
@@ -63,6 +63,7 @@ const meta = session?.metadata ?? {};
 // They asked for announcements: remember it so /classes doesn't ask again.
 const joinedList = paid && meta.announcements === 'yes';
 if (joinedList) Astro.cookies.set(LIST_COOKIE, '1', { path: '/', maxAge: 60 * 60 * 24 * 365 * 2, sameSite: 'lax' });
+const moved = [series, partner].filter(Boolean).flatMap((s) => movedWeeks(s));
 const nextWeek = series?.weeks.find((week) => week.endsAt > new Date());
 ---
 <Layout title="You're registered | NYC Balboa">
@@ -78,6 +79,7 @@ const nextWeek = series?.weeks.find((week) => week.endsAt > new Date());
       <ul>
         {partner && <li><strong>Balboa 2</strong> starts {longDay(partner.firstClass)}. You’re registered for both.</li>}
         <li><strong>What we’ll cover:</strong> see the <a href="/curriculum">curriculum</a>.</li>
+        {moved.map((week) => <li><strong>Different studio on {longDay(week.startsAt)} only:</strong> <span translate="no">{week.venue}</span>.</li>)}
         {venue && <li><strong>Where:</strong> <span translate="no">{venue}</span>. <a href="/weekly-practice">How to find the studio</a>.</li>}
         <li><strong>Wear:</strong> comfortable clothes and shoes that slide a little on a wood floor.</li>
         <li><strong>Stay after class</strong> for <a href="/weekly-practice">Wednesday Practice</a> to try out what you learned.</li>

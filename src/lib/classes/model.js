@@ -8,7 +8,7 @@ import { classesSheetId, isPreview, RATES, ROLES, TIME_ZONE } from './config.js'
 
 const SHEETS_EPOCH = Date.UTC(1899, 11, 30);
 
-export const SHEET_RANGES = ['Settings!A2:C', 'Series!A2:G', 'Weeks!A2:G', 'Teachers!A2:D', 'Registrations!A2:Q', 'Curriculum!A2:D'];
+export const SHEET_RANGES = ['Settings!A2:C', 'Series!A2:G', 'Weeks!A2:H', 'Teachers!A2:D', 'Registrations!A2:Q', 'Curriculum!A2:D'];
 
 // ── dates ───────────────────────────────────────────────────────────────────
 
@@ -229,12 +229,13 @@ export function buildClasses(
   const counts = countRegistrations(registrationRows, mode);
   const curriculum = parseCurriculum(curriculumRows, settings.seriesWeeks);
 
-  const weekByDate = new Map(); // ISO date → { teachers, cancelled }
+  const weekByDate = new Map(); // ISO date → { teachers, cancelled, venue }
   for (const row of weekRows) {
     if (typeof row[0] !== 'number') continue;
     const names = [text(row[3]), text(row[4])].filter(Boolean);
     weekByDate.set(isoDate(serialToParts(row[0])), {
       cancelled: row[5] === true,
+      venue: text(row[7]) || null, // only when that week is somewhere else
       teachers: names.map((name) => teachers.get(name) || { name, href: null }),
     });
   }
@@ -274,6 +275,7 @@ export function buildClasses(
           startsAt: zonedTime({ ...day, ...settings.classStart }),
           endsAt: zonedTime({ ...day, ...settings.classEnd }),
           teachers: info?.teachers ?? [],
+          venue: info?.venue ?? null,
           topic: lesson.topic,
           topicTbd: lesson.tbd,
         });
@@ -365,6 +367,10 @@ export function buildClasses(
     mode,
   };
 }
+
+// Classes still to come that are somewhere other than the usual venue (Weeks
+// tab, "Location" column).
+export const movedWeeks = (series, now = new Date()) => series.weeks.filter((week) => week.venue && week.endsAt > now);
 
 // ── sheet cache ─────────────────────────────────────────────────────────────
 // Google Sheets allows about 60 reads a minute for our service account, so busy

@@ -6,8 +6,8 @@
 import { RATES } from '../../lib/classes/config.js';
 import { longDay, money, shortDay, timeRange } from '../../lib/classes/model.js';
 
-interface Props { series: any; href: string; teachers: { name: string }[]; variant?: 'featured' | 'quiet' }
-const { series, href, teachers, variant = 'quiet' } = Astro.props;
+interface Props { series: any; href: string; teachers: { name: string }[]; moved?: any[]; variant?: 'featured' | 'quiet' }
+const { series, href, teachers, moved = [], variant = 'quiet' } = Astro.props;
 const featured = variant === 'featured';
 const monthDay = (d) => shortDay(d).replace(/^\w+, /, '');
 const first = series.weeks[0];
@@ -28,6 +28,7 @@ const teacherLine = names.length === 0 ? '' : names.length === 1 ? names[0] : `$
   <h3>{series.title}</h3>
   {featured && <p class="series-card__starts">{series.started ? `Started ${longDay(series.firstClass)}` : `Starts ${longDay(series.firstClass)}`}</p>}
   <p class="series-card__when">Wednesdays {timeRange(first.startsAt, first.endsAt)} · {monthDay(series.firstClass)} – {monthDay(last.startsAt)}</p>
+  {moved.map((week) => <p class="series-card__moved">📍 <strong>{monthDay(week.startsAt)} only:</strong> <span translate="no">{week.venue}</span></p>)}
   {teacherLine && <p class="series-card__who">With <span translate="no">{teacherLine}</span></p>}
   {series.level === 1 && <p class="series-card__start">New to Balboa? Start here.</p>}
   {series.level === 2 && <p class="series-card__who">After Balboa 1, or if you know its material</p>}
@@ -91,6 +92,11 @@ const teacherLine = names.length === 0 ? '' : names.length === 1 ? names[0] : `$
   .series-card__bundle {
     color: var(--muted);
     font-size: 0.92rem;
+  }
+
+  .series-card__moved {
+    color: var(--burgundy-dark);
+    font-size: 0.95rem;
   }
 
   .series-card__start {

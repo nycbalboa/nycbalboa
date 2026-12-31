@@ -507,5 +507,10 @@
   "Sign up and details: <1/>": "报名和详情：<1/>",
   "More info: <1/>": "更多信息：<1/>",
   "Cancelled": "已取消",
-  "<1>Weekly Practice</1> — Weekly drop-in Balboa practice session": "<1>每周练习会</1>：每周一次的巴博亚练习会，随时可来"
+  "<1>Weekly Practice</1> — Weekly drop-in Balboa practice session": "<1>每周练习会</1>：每周一次的巴博亚练习会，随时可来",
+  "On {1} only, class and practice are at a different studio: <1>Ripley-Grier Studios, {2} West 38th St, #{3}</1>. Bring a photo ID, you need one to get in. We're back at the New Yorker Hotel on {4}.": "仅 {1}，课程和练习会换到另一间舞室：<1>Ripley-Grier Studios, {2} West 38th St, #{3}</1>。请带上有照片的证件，进门时需要出示。{4}我们回到 New Yorker Hotel。",
+  "📍 New Yorker Hotel (<1>video: how to get into the space</1>)<2><3>. {1} only: Ripley-Grier Studios, {2} West 38th St, #{3}. Bring a photo ID.</3></2>": "📍 New Yorker Hotel（<1>视频：怎么进场地</1>）<2><3>。仅 {1}：Ripley-Grier Studios, {2} West 38th St, #{3}。请带上有照片的证件。</3></2>",
+  "{1} only: Ripley-Grier Studios, {2} West 38th St, #{3}. Bring a photo ID.": "仅 {1}：Ripley-Grier Studios, {2} West 38th St, #{3}。请带上有照片的证件。",
+  "{1} only:": "仅 {1}：",
+  "<1>Different studio on {1} only:</1> <2/>.": "<1>仅 {1} 换舞室：</1><2/>。"
 }
