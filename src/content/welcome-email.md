@@ -11,6 +11,7 @@
     {{schedule}}    the class dates (both series for the bundle)
     {{venue}}       the venue from the Settings tab of the classes sheet
     {{moved}}       a line for each class at a different studio (from the Weeks tab)
+    {{remaining}}   " (all remaining weeks)" while a class at a different studio is ahead, else nothing
     {{student}}     a line about bringing a student ID (only for Student rate)
     {{receipt}}     a line saying Stripe sends the receipt (only for online payments)
   The subject line is in src/lib/classes/welcome-email.js.
@@ -26,7 +27,7 @@ Welcome to {{class}}! You're registered as a **{{role}}**. We can't wait to danc
 
 {{moved}}
 
-**Where:** {{venue}}. [This short video](https://www.youtube.com/shorts/klBgAfA0-Z4) shows how to find the studio: it's in the hotel's basement, just left of the fitness studio.
+**Where{{remaining}}:** {{venue}}. [This short video](https://www.youtube.com/shorts/klBgAfA0-Z4) shows how to find the studio: it's in the hotel's basement, just left of the fitness studio.
 
 **Stay for practice:** Wednesday Practice is right after class, 8–10pm in the same studio. It's the best place to try out what you just learned.
 

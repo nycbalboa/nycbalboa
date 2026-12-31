@@ -68,6 +68,7 @@ export function buildWelcomeEmail({ name, role, rate, series, settings, online, 
 
   const values = {
     moved: moved.map((m) => `${m.label} ${m.venue}.`).join('\n'),
+    remaining: moved.length ? ' (all remaining weeks)' : '',
     first_name: firstName(name),
     class: className,
     role: String(role ?? '').toLowerCase(),
