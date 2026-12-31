@@ -507,5 +507,10 @@
   "Sign up and details: <1/>": "신청 및 안내: <1/>",
   "More info: <1/>": "자세한 정보: <1/>",
   "Cancelled": "취소됨",
-  "<1>Weekly Practice</1> — Weekly drop-in Balboa practice session": "<1>주간 연습 모임</1> — 매주 자유롭게 들를 수 있는 발보아 연습 모임"
+  "<1>Weekly Practice</1> — Weekly drop-in Balboa practice session": "<1>주간 연습 모임</1> — 매주 자유롭게 들를 수 있는 발보아 연습 모임",
+  "On {1} only, class and practice are at a different studio: <1>Ripley-Grier Studios, {2} West 38th St, #{3}</1>. Bring a photo ID, you need one to get in. We're back at the New Yorker Hotel on {4}.": "{1} 하루만 수업과 연습 모임이 다른 스튜디오에서 열려요: <1>Ripley-Grier Studios, {2} West 38th St, #{3}</1>. 입장할 때 필요하니 사진이 있는 신분증을 꼭 가져오세요. {4}에는 New Yorker Hotel로 돌아와요.",
+  "📍 New Yorker Hotel (<1>video: how to get into the space</1>)<2><3>. {1} only: Ripley-Grier Studios, {2} West 38th St, #{3}. Bring a photo ID.</3></2>": "📍 New Yorker Hotel (<1>영상: 연습실 찾아오는 길</1>)<2><3>. {1} 하루만: Ripley-Grier Studios, {2} West 38th St, #{3}. 사진이 있는 신분증을 가져오세요.</3></2>",
+  "{1} only: Ripley-Grier Studios, {2} West 38th St, #{3}. Bring a photo ID.": "{1} 하루만: Ripley-Grier Studios, {2} West 38th St, #{3}. 사진이 있는 신분증을 가져오세요.",
+  "{1} only:": "{1} 하루만:",
+  "<1>Different studio on {1} only:</1> <2/>.": "<1>{1} 하루만 다른 스튜디오:</1> <2/>."
 }

@@ -507,5 +507,10 @@
   "Sign up and details: <1/>": "申し込みと詳細：<1/>",
   "More info: <1/>": "詳細：<1/>",
   "Cancelled": "中止",
-  "<1>Weekly Practice</1> — Weekly drop-in Balboa practice session": "<1>毎週のプラクティス</1>：毎週開催、予約なしで参加できるバルボアの練習会"
+  "<1>Weekly Practice</1> — Weekly drop-in Balboa practice session": "<1>毎週のプラクティス</1>：毎週開催、予約なしで参加できるバルボアの練習会",
+  "On {1} only, class and practice are at a different studio: <1>Ripley-Grier Studios, {2} West 38th St, #{3}</1>. Bring a photo ID, you need one to get in. We're back at the New Yorker Hotel on {4}.": "{1}のみ、クラスとプラクティスは別のスタジオで行います：<1>Ripley-Grier Studios, {2} West 38th St, #{3}</1>。入館には写真付き身分証明書が必要なので、必ずお持ちください。{4}からNew Yorker Hotelに戻ります。",
+  "📍 New Yorker Hotel (<1>video: how to get into the space</1>)<2><3>. {1} only: Ripley-Grier Studios, {2} West 38th St, #{3}. Bring a photo ID.</3></2>": "📍 New Yorker Hotel（<1>動画：会場への入り方</1>）<2><3>。{1}のみ：Ripley-Grier Studios, {2} West 38th St, #{3}。写真付き身分証明書をお持ちください。</3></2>",
+  "{1} only: Ripley-Grier Studios, {2} West 38th St, #{3}. Bring a photo ID.": "{1}のみ：Ripley-Grier Studios, {2} West 38th St, #{3}。写真付き身分証明書をお持ちください。",
+  "{1} only:": "{1}のみ：",
+  "<1>Different studio on {1} only:</1> <2/>.": "<1>{1}のみ別のスタジオです：</1><2/>。"
 }

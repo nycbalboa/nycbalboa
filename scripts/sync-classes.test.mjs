@@ -50,6 +50,16 @@ test('Hidden and Cancelled series stay off the calendar; past nights are left al
   assert.deepEqual(events.map((e) => e.summary), ['Beginner Balboa 2 · week 5 of 6', 'Beginner Balboa 2 · week 6 of 6']);
 });
 
+test('a week with its own location (Weeks tab, column H) uses it, other weeks keep the usual venue', () => {
+  const moved = 'Ripley-Grier Studios, 305 West 38th St, #206 (photo ID required)';
+  const classes = buildClasses(sheet([[serial('2027-01-06'), 1, 'Open']], [[serial('2027-01-06'), '', '', '', '', false, '', moved]]), { now: NOW });
+  const [first, second] = [...desiredEvents(classes, '2026-12-19').values()];
+  assert.equal(first.location, moved);
+  assert.match(first.description, /^Different studio this week only: Ripley-Grier/);
+  assert.equal(second.location, 'New Yorker Hotel, 481 8th Ave');
+  assert.doesNotMatch(second.description, /Different studio/);
+});
+
 test('ids are stable', () => {
   const a = [...desiredEvents(buildClasses(sheet([[serial('2027-01-06'), 1, 'Open']]), { now: NOW }), '2026-12-19').keys()];
   const b = [...desiredEvents(buildClasses(sheet([[serial('2027-01-06'), 1, 'Open']]), { now: NOW }), '2026-12-19').keys()];

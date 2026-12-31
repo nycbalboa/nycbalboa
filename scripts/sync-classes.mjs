@@ -58,8 +58,10 @@ function localDateTime(date) {
 export const eventId = (seriesKey, date) => sha(`beginner-classes|${seriesKey}|${date}`);
 
 // One event per class night. `series` and `week` are buildClasses() objects.
-export function buildEvent(series, week, venue) {
+export function buildEvent(series, week, usualVenue) {
+  const venue = week.venue || usualVenue;
   const lines = [
+    ...(week.venue ? [`Different studio this week only: ${week.venue}.`, ''] : []),
     `Class ${week.number} of ${series.weeks.length} in the ${series.title} series that starts ${formatDate(series.firstClass, { month: 'short', day: 'numeric' })}.`,
   ];
   if (!week.topicTbd) lines.push(`Topic: ${week.topic}`);

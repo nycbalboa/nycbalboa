@@ -16,7 +16,7 @@ import { Content as Balboa2Note } from '../content/classes-balboa2.md';
 import { compiledContent as faqContent } from '../content/classes-faq.md';
 import { faqToDetails } from '../lib/classes/faq.js';
 import { LIST_COOKIE, RATES, ROLES, WAIVER_VERSION } from '../lib/classes/config.js';
-import { clockTime, longDay, loadClasses, money, pageNow, pairOrderer, shortDay, timeRange } from '../lib/classes/model.js';
+import { clockTime, longDay, loadClasses, money, movedWeeks, pageNow, pairOrderer, shortDay, timeRange } from '../lib/classes/model.js';
 import { getEnv } from '../lib/classes/env.js';
 import { stripeConfigured } from '../lib/stripe.js';
 import { getSignedInEmail } from '../lib/auth.js';
@@ -76,6 +76,7 @@ const weekRows = (week) => ({
   teachers: orderTeachers(week.teachers),
   topic: week.topic,
   topicTbd: week.topicTbd,
+  venue: now < week.endsAt ? week.venue : null,
 });
 // Short venue for the series facts; the full address is on /weekly-practice.
 const venueShort = settings ? `${settings.venue.split(',')[0]}, near Penn Station` : '';
@@ -164,7 +165,7 @@ try {
 
   {featuredCard && (
     <div class="featured-series">
-      <SeriesCard series={featuredCard} href={seriesHref(featuredCard.key)} teachers={teachersOf(featuredCard)} variant="featured" />
+      <SeriesCard series={featuredCard} href={seriesHref(featuredCard.key)} teachers={teachersOf(featuredCard)} moved={movedWeeks(featuredCard, now)} variant="featured" />
     </div>
   )}
 
@@ -172,7 +173,7 @@ try {
     <section class="other-series" aria-labelledby="other-series-title">
       <h2 id="other-series-title">Also open for registration</h2>
       <div class="series-cards">
-        {otherCards.map((s) => <SeriesCard series={s} href={seriesHref(s.key)} teachers={teachersOf(s)} />)}
+        {otherCards.map((s) => <SeriesCard series={s} href={seriesHref(s.key)} teachers={teachersOf(s)} moved={movedWeeks(s, now)} />)}
       </div>
     </section>
   )}
@@ -185,7 +186,7 @@ try {
 
   {cardsBefore.length > 0 && (
     <div class="series-cards">
-      {cardsBefore.map((s) => <SeriesCard series={s} href={seriesHref(s.key)} teachers={teachersOf(s)} />)}
+      {cardsBefore.map((s) => <SeriesCard series={s} href={seriesHref(s.key)} teachers={teachersOf(s)} moved={movedWeeks(s, now)} />)}
     </div>
   )}
 
@@ -202,7 +203,7 @@ try {
         <h2 id="series-title">{series.title}</h2>
         <dl class="keyfacts">
           <div><dt>When</dt><dd>Wednesdays {timeRange(firstWeek.startsAt, firstWeek.endsAt)}<br /><span class="keyfacts__sub">{monthDay(series.firstClass)} – {monthDay(lastWeek.startsAt)} · {series.weeks.length} weeks</span></dd></div>
-          <div><dt>Where</dt><dd>{venueShort}<br /><a class="keyfacts__sub" href="/weekly-practice">Address and directions</a></dd></div>
+          <div><dt>Where</dt><dd>{venueShort}<br /><a class="keyfacts__sub" href="/weekly-practice">Address and directions</a></dd>{movedWeeks(series, now).map((week) => <dd class="keyfacts__moved"><strong>{monthDay(week.startsAt)} only:</strong> <span translate="no">{week.venue}</span></dd>)}</div>
           <div><dt>Teachers</dt><dd>{seriesTeachers.length === 0 ? <span class="tbd">To be announced</span> : seriesTeachers.map((t, i) => <>{i > 0 && (i === seriesTeachers.length - 1 ? ' & ' : ', ')}{t.href ? <a href={t.href}>{t.name}</a> : t.name}</>)}</dd></div>
         </dl>
         {series.level === 2 && (
@@ -230,6 +231,7 @@ try {
                     </>
                   ))}
                 </span>
+                {week.venue && <span class="weeks__moved">📍 <span translate="no">{week.venue}</span></span>}
               </span>
             </li>
           ))}
@@ -372,7 +374,7 @@ try {
 
   {cardsAfter.length > 0 && (
     <div class="series-cards series-cards--after">
-      {cardsAfter.map((s) => <SeriesCard series={s} href={seriesHref(s.key)} teachers={teachersOf(s)} />)}
+      {cardsAfter.map((s) => <SeriesCard series={s} href={seriesHref(s.key)} teachers={teachersOf(s)} moved={movedWeeks(s, now)} />)}
     </div>
   )}
 
@@ -1050,6 +1052,18 @@ try {
     margin: 0;
     color: #4d4540;
     line-height: 1.45;
+  }
+
+  .keyfacts .keyfacts__moved {
+    grid-column: 2;
+    margin: 0.35rem 0 0;
+    font-size: 0.92rem;
+  }
+
+  .weeks__moved {
+    display: block;
+    color: var(--burgundy-dark);
+    font-size: 0.88rem;
   }
 
   .keyfacts__sub {

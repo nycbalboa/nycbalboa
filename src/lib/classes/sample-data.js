@@ -46,7 +46,8 @@ export function sampleSheet(now = new Date()) {
   const weeks = [];
   for (let w = -2; w < 11; w++) {
     const [t1, t2] = w < 8 ? pairs[(w + 3) % pairs.length] : ['', ''];
-    weeks.push([serial(wednesday(w)), '', '', t1, t2, false, '']);
+    // The next Balboa 1's first class is at another studio that week.
+    weeks.push([serial(wednesday(w)), '', '', t1, t2, false, '', w === 4 ? 'Ripley-Grier Studios, 305 West 38th St, #206 (photo ID required)' : '']);
   }
 
   const registrations = [];
