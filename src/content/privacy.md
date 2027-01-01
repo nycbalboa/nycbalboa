@@ -46,6 +46,7 @@ If you choose to **sign in with Google** on that page, we receive your email add
 The site sets only a few cookies, all needed for it to work:
 
 - one that remembers you joined our email list, so the registration form doesn’t ask again
+- one that lasts about half an hour and remembers your unfinished class checkout, so you can go back and try again
 - for organizers, and anyone who signs in on the practice music page, one that keeps them signed in, plus a short-lived one used during Google sign-in
 
 Stripe sets its own cookies on its checkout page.
