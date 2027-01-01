@@ -1,5 +1,5 @@
 <!-- The flow chart: three stages (flow-stage), each a label and its cards. Keep every card to
-     a title, a line or two and one link. The arrows are drawn in src/pages/begin.astro. -->
+     a title, the facts, one sentence and one link. The arrows are drawn in src/pages/begin.astro. -->
 <header class="begin-intro">
   <h1>Begin Your Journey</h1>
   <p class="begin-lede">No partner or experience needed.</p>
@@ -13,6 +13,7 @@
       <h3>Six-week series</h3>
       <p>Wednesdays 7–8pm</p>
       <p>New Yorker Hotel</p>
+      <p class="flow-note">Learn a little each week, with student prices available.</p>
       <p class="flow-alert" data-from="2027-01-06T22:00" data-then=""><strong>January 6 only: Ripley-Grier Studios, 305 West 38th St, #206. Bring a photo ID.</strong></p>
       <a class="flow-link" href="/classes">See dates <span aria-hidden="true">→</span></a>
     </article>
@@ -21,6 +22,7 @@
       <p>Usually Sat + Sun, 2 hours a day</p>
       <p>About once a month</p>
       <p>You Should Be Dancing Studios</p>
+      <p class="flow-note">Learn the fundamentals in one weekend, great if weeknights are hard for you.</p>
       <a class="flow-link" href="https://www.youshouldbedancing.nyc/" target="_blank" rel="noopener">See schedule <span aria-hidden="true">→</span></a>
     </article>
   </div>
@@ -32,6 +34,7 @@
     <article class="flow-card">
       <h3>Wednesday Practice</h3>
       <p>Every Wednesday 8–10pm, right after class</p>
+      <p class="flow-note">A friendly place to try out what you’ve learned, and the hosts are happy to help.</p>
       <a class="flow-link" href="/weekly-practice">Times and directions <span aria-hidden="true">→</span></a>
     </article>
   </div>
@@ -43,16 +46,19 @@
     <article class="flow-card">
       <h3>Balboa 2</h3>
       <p>Six more weeks, after Balboa 1</p>
+      <p class="flow-note">If you don’t know what’s in the <a href="/curriculum#balboa-1">Balboa 1 curriculum</a>, start with Balboa 1.</p>
       <a class="flow-link" href="/classes">See dates <span aria-hidden="true">→</span></a>
     </article>
     <article class="flow-card">
       <h3>Workshops</h3>
       <p>Intermediate and advanced</p>
+      <p class="flow-note">Offered at You Should Be Dancing Studios, for once you have the basics.</p>
       <a class="flow-link" href="/calendar">See the Calendar <span aria-hidden="true">→</span></a>
     </article>
     <article class="flow-card">
       <h3>Private lessons</h3>
       <p>One-on-one, at your own pace</p>
+      <p class="flow-note">Some teachers offer sliding-scale pricing, so don’t hesitate to ask.</p>
       <a class="flow-link" href="/learn">Meet NYC teachers <span aria-hidden="true">→</span></a>
     </article>
   </div>

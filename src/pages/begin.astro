@@ -302,6 +302,18 @@ import { Content } from '../content/begin.md';
     text-wrap: balance;
   }
 
+  .begin-page .flow-card p.flow-note {
+    margin-top: 0.5rem;
+  }
+
+  .begin-page .flow-note a {
+    position: relative; /* above the card's own link */
+    z-index: 1;
+    color: var(--burgundy);
+    text-decoration-color: var(--brass);
+    text-underline-offset: 0.2em;
+  }
+
   .begin-page .flow-card p.flow-alert {
     margin-top: 0.5rem;
     color: var(--burgundy-dark);
