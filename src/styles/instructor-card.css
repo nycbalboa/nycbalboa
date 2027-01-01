@@ -28,7 +28,7 @@
   height: 100%;
   min-height: 24rem;
   object-fit: cover;
-  object-position: center 28%;
+  object-position: center top; /* crop from the bottom, never the head */
 }
 
 .instructor-card__details {
@@ -85,7 +85,6 @@
     height: auto;
     min-height: 0;
     object-fit: contain;
-    object-position: center 30%;
   }
 }
 
@@ -158,6 +157,14 @@
   perspective: 1600px;
 }
 
+/* Leans a few degrees toward the cursor (--lean-x/y come from TeacherCards.astro). */
+.teacher-cards--turning .instructor-card__tilt {
+  display: grid;
+  transform: rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 0.25s ease-out;
+}
+
 /* One left over: center it. */
 .teacher-cards--turning .instructor-card:last-child:nth-child(even) {
   grid-column: 1 / -1;
@@ -167,7 +174,7 @@
 
 .teacher-cards--turning .instructor-card__sides {
   grid-template-columns: minmax(0, 1fr);
-  min-height: 32rem;
+  min-height: 36rem;
   transform-style: preserve-3d;
   transition: transform 0.9s cubic-bezier(0.45, 0.05, 0.25, 1);
 }
@@ -215,7 +222,7 @@
   height: 0;
   min-height: 0;
   object-fit: cover;
-  object-position: center 28%;
+  object-position: center top;
   border-radius: 0.45rem;
 }
 

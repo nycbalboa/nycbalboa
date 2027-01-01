@@ -113,7 +113,7 @@ export default [
     id: "natasha-shevchenko",
     name: "Natasha Shevchenko",
     url: "https://www.instagram.com/natashasrhythm",
-    photo: "/images/natasha-shevchenko.png",
+    photo: "/images/natasha-shevchenko.jpg",
     alt: "Portrait of Natasha Shevchenko",
     details: [
       "<p class=\"instructor-card__contact\"><a href=\"mailto:natashasrhythmbusiness@gmail.com\">natashasrhythmbusiness@gmail.com</a></p>",
