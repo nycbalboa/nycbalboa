@@ -7,7 +7,8 @@
 //   details   the card's own lines (contact, favorite song, fun fact…), as HTML.
 //   website   the teacher's own site (the card's "Website" button), if they have one.
 //   bio       the teacher's bio page (the card's "Bio" button).
-//   videos    YouTube video IDs (the part after watch?v=) and a title for each.
+//   videos    YouTube video IDs (the part after watch?v=) and a title for each;
+//             start (optional) begins that many seconds in.
 //   classes   shown on /teachers.   privates   shown on /learn.
 //   Both pages shuffle the cards on every visit (src/components/TeacherCards.astro).
 
@@ -34,6 +35,22 @@ export default [
     privates: true,
   },
   {
+    id: "chad-mills",
+    name: "Chad Mills",
+    url: null,
+    photo: "/images/chad-mills.jpg",
+    alt: "Portrait of Chad Mills",
+    details: [
+      "<p><strong>Favorite Balboa song</strong><br /><em>“I Got Rhythm”</em> by the Jo Jones Trio</p>",
+      "<p><strong>Tagline</strong><br /><em>’Tain’t what you do</em></p>",
+    ],
+    videos: [
+      { id: "uwOxMXbwkPY", start: 319, title: "Hot Rhythm Holiday 2020, Advanced Balboa Mix and Match finals" },
+    ],
+    classes: false,
+    privates: true,
+  },
+  {
     id: "jennifer-barnett",
     name: "Jennifer Barnett",
     url: "https://rockininrhythm.com/",
@@ -42,6 +59,7 @@ export default [
     details: [
       "<p class=\"instructor-card__contact\"><a href=\"mailto:Mrs.Jen.Barnett@gmail.com\">Mrs.Jen.Barnett@gmail.com</a><br /><span class=\"instructor-card__contact-note\">Email and Facebook Messenger are equally good ways to reach Jennifer.</span></p>",
       "<p><strong>Her approach</strong><br /><em>Blending clear, practical advice with the creativity and improvisational spirit that make Balboa so enjoyable.</em></p>",
+      "<p><strong>Favorite Balboa song</strong><br /><em>“Get Me to the Church on Time”</em> by Frank Sinatra</p>",
     ],
     website: "https://rockininrhythm.com/",
     bio: { url: "https://rockininrhythm.com/about/" },
@@ -53,12 +71,35 @@ export default [
     privates: true,
   },
   {
+    id: "jonathan-ng",
+    name: "Jonathan Ng",
+    url: "https://jonathanngmusic.com/",
+    photo: "/images/jonathan-ng.jpg",
+    alt: "Jonathan Ng dancing in a ballroom, in a cream knit shirt and dark trousers",
+    details: [
+      "<p class=\"instructor-card__contact\"><a href=\"https://www.instagram.com/jonathanngmusic/\">@jonathanngmusic on Instagram</a></p>",
+      "<p><strong>Favorite Balboa song</strong><br /><em>“Carioca”</em></p>",
+      "<p><strong>Tagline</strong><br /><em>Great ideas are born out of a combination of great technique and the willingness to explore beyond it.</em></p>",
+    ],
+    website: "https://jonathanngmusic.com/",
+    bio: { url: "https://jonathanngmusic.com/about.html" },
+    videos: [
+      { id: "suqdeUclGCY", title: "CalBal Classic 2026, The Wildcard Classic: Sara-Sofia and Jonathan" },
+      { id: "HC0BaPh3nAg", title: "CalBal Classic 2025, Open Mixed Couples finals: Alice and Jonathan" },
+    ],
+    classes: false,
+    privates: true,
+  },
+  {
     id: "michael",
     name: "Michael Tan",
     url: null,
-    photo: "/images/natasha-michael-bal-love.jpg",
-    alt: "Natasha Shevchenko and Michael Tan dancing Balboa on stage at Bal Love, with a band behind them",
+    photo: "/images/michael-tan.jpg",
+    alt: "Michael Tan smiling at a dance, in a light blue knit shirt",
     details: [
+      "<p class=\"instructor-card__contact\"><a href=\"https://www.instagram.com/michaeltangelo/\">@michaeltangelo on Instagram</a></p>",
+      "<p><strong>Favorite Balboa song</strong><br /><em>“Flight of the Foo Birds”</em> by Count Basie</p>",
+      "<p><strong>Tagline</strong><br /><em>Balboa is easier than you think, until you overthink. Enjoy the journey.</em></p>",
     ],
     bio: { url: "/teachers/natasha-and-michael" },
     videos: [
@@ -72,7 +113,7 @@ export default [
     id: "natasha-shevchenko",
     name: "Natasha Shevchenko",
     url: "https://www.instagram.com/natashasrhythm",
-    photo: "/images/natasha-shevchenko.png",
+    photo: "/images/natasha-shevchenko.jpg",
     alt: "Portrait of Natasha Shevchenko",
     details: [
       "<p class=\"instructor-card__contact\"><a href=\"mailto:natashasrhythmbusiness@gmail.com\">natashasrhythmbusiness@gmail.com</a></p>",

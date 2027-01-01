@@ -1,27 +1,39 @@
 ---
 // One teacher's profile card (data in src/data/teachers.js), used on /teachers and /learn.
+// Front: the photo and name. Back: everything else. TeacherCards.astro turns the card
+// over; without JavaScript, or with "reduce motion" on, both sides show side by side.
 // Card styles: src/styles/instructor-card.css.
 import '../styles/instructor-card.css';
 
 const { teacher } = Astro.props;
 ---
 <article class="instructor-card" id={teacher.id}>
-  <img class="instructor-card__portrait" src={teacher.photo} alt={teacher.alt} />
-  <div class="instructor-card__details">
-    <h3>{teacher.url ? <a href={teacher.url}>{teacher.name}</a> : teacher.name}</h3>
-    {teacher.details.map((line) => <Fragment set:html={line} />)}
-    {(teacher.bio || teacher.website) && (
-      <p class="instructor-card__links">
-        {teacher.bio && <a class="instructor-card__button" href={teacher.bio.url}>Bio</a>}
-        {teacher.website && <a class="instructor-card__button" href={teacher.website}>Website</a>}
-      </p>
-    )}
-    {teacher.videos.length > 0 && (
-      <div class="instructor-card__videos">
-        {teacher.videos.map((video) => (
-          <iframe src={`https://www.youtube-nocookie.com/embed/${video.id}`} title={video.title} loading="lazy" allowfullscreen></iframe>
-        ))}
+  <div class="instructor-card__tilt">
+    <div class="instructor-card__sides">
+      <div class="instructor-card__front">
+        <img class="instructor-card__portrait" src={teacher.photo} alt={teacher.alt} />
+        <p class="instructor-card__name" aria-hidden="true">{teacher.name}</p>
       </div>
-    )}
+      <div class="instructor-card__details">
+        <h3>{teacher.url ? <a href={teacher.url}>{teacher.name}</a> : teacher.name}</h3>
+        {teacher.details.map((line) => <Fragment set:html={line} />)}
+        {(teacher.bio || teacher.website) && (
+          <p class="instructor-card__links">
+            {teacher.bio && <a class="instructor-card__button" href={teacher.bio.url}>Bio</a>}
+            {teacher.website && <a class="instructor-card__button" href={teacher.website}>Website</a>}
+          </p>
+        )}
+        {teacher.videos.length > 0 && (
+          <div class="instructor-card__videos">
+            {teacher.videos.map((video) => (
+              <iframe src={`https://www.youtube-nocookie.com/embed/${video.id}${video.start ? `?start=${video.start}` : ''}`} title={video.title} loading="lazy" allowfullscreen></iframe>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   </div>
+  <button class="instructor-card__turn" type="button" aria-label="Turn the card over">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3.5v4.2h-4.2" /></svg>
+  </button>
 </article>

@@ -1,21 +1,116 @@
 ---
 // A list of teacher cards, shuffled in the browser on every visit so no one is always first.
-// Without JavaScript they show in the order of src/data/teachers.js.
+// Each card shows its photo and turns over to the details as you scroll to it. Off screen
+// it goes back to the photo, ready for next time. With a mouse, pointing at a card shows
+// its details, moving away brings the photo back, and the card leans toward the cursor.
+// Tapping the photo or the round arrow turns it by hand.
+// Without JavaScript they show in the order of src/data/teachers.js, both sides at once.
 import TeacherCard from './TeacherCard.astro';
 
 const { teachers } = Astro.props;
 ---
-<div class="teacher-cards" data-shuffle-teachers>
+<div class="teacher-cards" data-teacher-cards>
+  <script is:inline>
+    // Before the cards are drawn, so they don't jump from one layout to the other.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.currentScript.parentElement.classList.add('teacher-cards--turning');
+    }
+  </script>
   {teachers.map((teacher) => <TeacherCard teacher={teacher} />)}
 </div>
 
 <script>
-  document.querySelectorAll('[data-shuffle-teachers]').forEach((list) => {
-    const cards = Array.from(list.children);
+  const TURNED = 'instructor-card--turned';
+
+  document.querySelectorAll<HTMLElement>('[data-teacher-cards]').forEach((list) => {
+    const cards = Array.from(list.querySelectorAll<HTMLElement>('.instructor-card'));
     for (let i = cards.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [cards[i], cards[j]] = [cards[j], cards[i]];
     }
     list.append(...cards);
+
+    // A link to one teacher (/teachers#id): shuffling has just moved that card.
+    const linked = cards.find((card) => card.id === location.hash.slice(1));
+    linked?.scrollIntoView();
+
+    if (!list.classList.contains('teacher-cards--turning')) return;
+
+    const waiting = new Set(cards); // showing the photo until scrolled to
+    const turn = (card: HTMLElement, over = true) => {
+      waiting.delete(card);
+      card.classList.toggle(TURNED, over);
+    };
+    // Someone is playing a video or has tabbed into the details: leave it open.
+    const inUse = (card: HTMLElement) =>
+      Boolean(card.querySelector('.instructor-card__details')?.contains(document.activeElement));
+
+    cards.forEach((card) => {
+      let soon = 0; // a turn about to happen because the cursor came or went
+      const flip = () => {
+        clearTimeout(soon);
+        turn(card, !card.classList.contains(TURNED));
+      };
+      card.querySelector('.instructor-card__turn')?.addEventListener('click', flip);
+      card.querySelector('.instructor-card__front')?.addEventListener('click', flip);
+      // Tabbing into the details brings them to the front.
+      card.querySelector('.instructor-card__details')?.addEventListener('focusin', () => turn(card));
+
+      // The short waits keep cards from flapping when the cursor only crosses them.
+      card.addEventListener('pointerenter', (event) => {
+        if (event.pointerType !== 'mouse') return;
+        clearTimeout(soon);
+        soon = window.setTimeout(turn, 120, card);
+      });
+      card.addEventListener('pointermove', (event) => {
+        if (event.pointerType !== 'mouse') return;
+        const box = card.getBoundingClientRect();
+        const across = (event.clientX - box.left) / box.width - 0.5;
+        const down = (event.clientY - box.top) / box.height - 0.5;
+        card.style.setProperty('--lean-x', `${(-down * 7).toFixed(2)}deg`);
+        card.style.setProperty('--lean-y', `${(across * 9).toFixed(2)}deg`);
+      });
+      card.addEventListener('pointerleave', (event) => {
+        if (event.pointerType !== 'mouse') return;
+        card.style.removeProperty('--lean-x');
+        card.style.removeProperty('--lean-y');
+        clearTimeout(soon);
+        soon = window.setTimeout(() => {
+          if (!inUse(card)) turn(card, false);
+        }, 250);
+      });
+    });
+
+    // Turn each card once it's well into view; side by side, one just after the other.
+    const check = () => {
+      const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+      let order = 0;
+      for (const card of cards) {
+        const { top, bottom, height } = card.getBoundingClientRect();
+        if (bottom < 0 || top > innerHeight) {
+          if (!waiting.has(card) && !inUse(card)) {
+            turn(card, false);
+            waiting.add(card);
+          }
+          continue;
+        }
+        if (!waiting.has(card)) continue;
+        const reached = top < innerHeight * 0.3 || top + height / 2 < innerHeight * 0.6;
+        if (!(reached && bottom > innerHeight * 0.35) && !atEnd) continue;
+        waiting.delete(card);
+        setTimeout(turn, 160 * order++, card);
+      }
+    };
+    let queued = false;
+    const onScroll = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        check();
+      });
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    if (linked) setTimeout(turn, 600, linked);
   });
 </script>
