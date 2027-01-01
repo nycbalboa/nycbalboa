@@ -103,11 +103,7 @@ const eventTime = (event) => {
     <div class="home-main">
       {classes?.featured && <HomeClassCard classes={classes} asof={previewDay.asof} />}
       {signups.length > 0 && <HomeYsbdCard events={signups} />}
-      {/* The class card replaces homepage.md's first paragraph (its "New to
-          Balboa?" line), which shows only when there's no class card. */}
-      <div class={classes?.featured ? 'copy copy--classes' : 'copy'}>
-        <div class="copy__rest"><Content /></div>
-      </div>
+      <div class="copy"><Content /></div>
     </div>
   </div>
   <section class="upcoming" aria-labelledby="upcoming-heading">
@@ -190,10 +186,6 @@ const eventTime = (event) => {
     min-width: 0;
   }
 
-  .copy--classes .copy__rest :global(p:first-child) {
-    display: none;
-  }
-
   .home-title {
     position: sticky;
     top: 8rem;
@@ -251,12 +243,56 @@ const eventTime = (event) => {
 
   .copy :global(p:first-child) {
     margin-top: 0;
-    padding: 1rem 1.1rem;
-    color: var(--burgundy-dark);
-    font-weight: 700;
-    background: rgba(131, 43, 66, 0.07);
-    border-left: 3px solid var(--burgundy);
-    border-radius: 0 0.35rem 0.35rem 0;
+  }
+
+  .copy :global(p a) {
+    color: var(--burgundy);
+    text-decoration-color: var(--brass);
+    text-underline-offset: 0.2em;
+  }
+
+  /* The four main pages, like the contents of a program. */
+  .copy :global(ul) {
+    margin: 1.5rem 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .copy :global(li) {
+    position: relative; /* the whole row is the link */
+    display: grid;
+    grid-template-columns: 8.5rem 1fr;
+    gap: 1rem;
+    align-items: baseline;
+    padding: 0.8rem 0;
+    color: #4d4540;
+    font-size: 1rem;
+    line-height: 1.4;
+    border-top: 1px solid var(--border);
+  }
+
+  .copy :global(li a) {
+    color: var(--burgundy);
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    text-decoration: none;
+  }
+
+  .copy :global(li a::after) {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .copy :global(li:hover a) {
+    text-decoration: underline;
+    text-decoration-color: var(--brass);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.18em;
   }
 
   .upcoming {
@@ -327,6 +363,7 @@ const eventTime = (event) => {
   .calendar-link {
     flex: 0 0 auto;
     margin-bottom: 0.3rem;
+    color: var(--burgundy);
     font-size: 0.88rem;
     font-weight: 700;
     letter-spacing: 0.025em;
@@ -450,6 +487,11 @@ const eventTime = (event) => {
     .home-title {
       position: static;
       margin-bottom: 1.25rem;
+    }
+
+    .copy :global(li) {
+      grid-template-columns: 7rem 1fr;
+      gap: 0.75rem;
     }
 
     .upcoming-header {
