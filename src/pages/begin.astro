@@ -1,294 +1,466 @@
 ---
+// The words are in src/content/begin.md. This page adds the look, and the hand-drawn arrows
+// of the flow chart.
 import Layout from '../layouts/Layout.astro';
 import { Content } from '../content/begin.md';
 ---
 <Layout title="Begin Your Journey — NYC Balboa">
-  <div class="begin-page begin-page--classes"><Content /></div>
+  <div class="begin-page" data-begin><Content /></div>
 </Layout>
 
-<style>
+<script>
+  // The arrows: measured from where the headings and cards really are, so they fit every
+  // screen and language. Each has its own shape, as if drawn with a pen.
+  const page = document.querySelector<HTMLElement>('[data-begin]')!;
+  const NS = 'http://www.w3.org/2000/svg';
+  const stages = [...page.querySelectorAll<HTMLElement>('.flow-stage')].map((stage) => ({
+    label: stage.querySelector<HTMLElement>('.flow-label')!,
+    cards: [...stage.querySelectorAll<HTMLElement>('.flow-card')],
+  }));
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'flow-arrows');
+  svg.setAttribute('aria-hidden', 'true');
+  page.prepend(svg);
+
+  type Point = [number, number];
+  type Curve = [Point, Point, Point, Point];
+
+  const drawn = new Set<string>(); // already seen: put back without drawing it again
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        drawn.add((target as HTMLElement).dataset.arrow!);
+        target.classList.add('is-drawing');
+      }
+    },
+    { rootMargin: '0px 0px -15% 0px' }
+  );
+
+  const along = ([a, b, c, d]: Curve, t: number): Point => {
+    const u = 1 - t;
+    const at = (i: 0 | 1) => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i];
+    return [at(0), at(1)];
+  };
+
+  // A curve, with a loop of the pen on the way if `loop` is given: how big, and where.
+  function arrow(name: string, curve: Curve, loop?: { size: number; at: number; flip?: boolean }, head = 11) {
+    // Evenly spaced points along the curve, so the loop comes out round.
+    const rough = Array.from({ length: 401 }, (_, i) => along(curve, i / 400));
+    const run = [0];
+    for (let i = 1; i < rough.length; i++) run.push(run[i - 1] + Math.hypot(rough[i][0] - rough[i - 1][0], rough[i][1] - rough[i - 1][1]));
+    const length = run[run.length - 1];
+    const even: Point[] = [];
+    for (let i = 0, k = 0; i <= 160; i++) {
+      while (k < 400 && run[k] < (i / 160) * length) k++;
+      even.push(rough[k]);
+    }
+    const wide = loop ? (2 * Math.PI * loop.size * 0.5) / length : 1; // the share of the way the loop takes
+    const points = even.map(([x, y], i): Point => {
+      const turn = loop ? (i / 160 - loop.at + wide / 2) / wide : -1;
+      if (!loop || turn <= 0 || turn >= 1) return [x, y];
+      const [x1, y1] = even[Math.max(0, i - 6)];
+      const [x2, y2] = even[Math.min(160, i + 6)];
+      const span = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const [fx, fy] = [(x2 - x1) / span, (y2 - y1) / span];
+      const forward = Math.sin(turn * 2 * Math.PI) * loop.size;
+      const aside = (1 - Math.cos(turn * 2 * Math.PI)) * loop.size * (loop.flip ? 1 : -1);
+      return [x + fx * forward - fy * aside, y + fy * forward + fx * aside];
+    });
+    const [ex, ey] = points[points.length - 1];
+    const [bx, by] = points[points.length - 9];
+    const angle = Math.atan2(ey - by, ex - bx);
+    const barb = (turn: number, length: number) =>
+      `${(ex + Math.cos(angle + turn) * length).toFixed(1)} ${(ey + Math.sin(angle + turn) * length).toFixed(1)}`;
+
+    const group = document.createElementNS(NS, 'g');
+    group.dataset.arrow = name;
+    if (drawn.has(name)) group.setAttribute('class', 'is-there');
+    const line = document.createElementNS(NS, 'path');
+    line.setAttribute('d', 'M' + points.map((p) => p.map((n) => n.toFixed(1)).join(' ')).join('L'));
+    line.setAttribute('pathLength', '1');
+    const tip = document.createElementNS(NS, 'path');
+    tip.setAttribute('class', 'flow-arrows__tip');
+    tip.setAttribute('d', `M${barb(2.5, head)}L${ex.toFixed(1)} ${ey.toFixed(1)}L${barb(-2.62, head * 1.1)}`);
+    group.append(line, tip);
+    svg.append(group);
+    seen.observe(group);
+  }
+
+  function draw() {
+    const origin = page.getBoundingClientRect();
+    const small = innerWidth <= 620;
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const left = r.left - origin.left;
+      const top = r.top - origin.top;
+      return { left, top, x: left + r.width / 2, right: left + r.width, bottom: top + r.height, middle: top + r.height / 2 };
+    };
+    seen.disconnect();
+    svg.replaceChildren();
+
+    const pad = small ? 7 : 10; // air between an arrow and what it points at
+    const head = small ? 9 : 12;
+    const [start, practice, more] = stages.map(({ label, cards }) => ({ label: box(label), cards: cards.map(box) }));
+
+    // Pick one: two swoops, one with a loop.
+    const [series, weekend] = start.cards;
+    const below = start.label.bottom + pad;
+    const drop = series.top - below;
+    arrow('series', [[start.label.x - 14, below], [start.label.x - 30, below + drop * 0.75], [series.x + 20, below - drop * 0.1], [series.x, series.top - pad]], { size: small ? 8 : 15, at: 0.5 }, head);
+    arrow('weekend', [[start.label.x + 14, below], [start.label.x + 40, below + drop * 0.95], [weekend.x - 10, below - drop * 0.35], [weekend.x, weekend.top - pad]], undefined, head);
+
+    // Both lead to practice: in from the sides, or from above if there's no room beside it.
+    const from = series.bottom + pad;
+    const { left, right, middle, top } = practice.label;
+    if (left - series.x > 60) {
+      const fall = middle - from;
+      arrow('from-series', [[series.x, from], [series.x - 4, from + fall * 0.8], [left - 70, middle + 4], [left - 16, middle]], undefined, head);
+      arrow('from-weekend', [[weekend.x, from], [weekend.x + 4, from + fall * 1.1], [right + 80, middle + 6], [right + 16, middle]], { size: 11, at: 0.5, flip: true }, head);
+    } else {
+      const fall = top - pad - from;
+      const inward = (right - left) / 5;
+      arrow('from-series', [[series.x, from], [series.x - 6, from + fall * 0.7], [practice.label.x - inward - 8, from + fall * 0.3], [practice.label.x - inward, top - pad]], undefined, head);
+      arrow('from-weekend', [[weekend.x, from], [weekend.x + 6, from + fall * 0.9], [practice.label.x + inward + 12, from + fall * 0.1], [practice.label.x + inward, top - pad]], undefined, head);
+    }
+
+    // Straight down, with a curl; then a lazy S.
+    const [floor] = practice.cards;
+    const y1 = practice.label.bottom + pad;
+    const y2 = floor.top - pad;
+    arrow('practice', [[floor.x - 5, y1], [floor.x + 8, y1 + (y2 - y1) * 0.35], [floor.x - 8, y1 + (y2 - y1) * 0.65], [floor.x, y2]], { size: small ? 7 : 9, at: 0.42 }, head);
+    const y3 = floor.bottom + pad;
+    const y4 = more.label.top - pad;
+    const sway = small ? 22 : 32;
+    arrow('more', [[floor.x + 4, y3], [floor.x - sway, y3 + (y4 - y3) * 0.45], [floor.x + sway, y3 + (y4 - y3) * 0.5], [floor.x, y4]], undefined, head);
+
+    // Ready for more: a fan of three, or on a phone one arrow hooking into each card.
+    const stacked = more.cards[1].top > more.cards[0].bottom;
+    more.cards.forEach((card, i) => {
+      if (stacked) {
+        const x = card.left / 2 - 4;
+        const begin: Point = i ? [x + 2, more.cards[i - 1].middle + 16] : [more.label.left - 8, more.label.middle + 2];
+        arrow(`choice-${i}`, [begin, i ? [x - 5, begin[1] + 30] : [x - 12, begin[1] - 2], [x - 5, card.middle + 2], [card.left - 6, card.middle]], undefined, head);
+        return;
+      }
+      const y = more.label.bottom + pad;
+      const h = card.top - pad - y;
+      const x = more.label.x + (i - 1) * 22;
+      if (i === 1) arrow('choice-1', [[x, y], [x - 20, y + h * 0.4], [x + 20, y + h * 0.6], [card.x, y + h]], undefined, head);
+      else if (i === 0) arrow('choice-0', [[x, y], [x - 50, y + h * 0.95], [card.x + 15, y - h * 0.3], [card.x, y + h]], undefined, head);
+      else arrow('choice-2', [[x, y], [x + 40, y + h * 0.8], [card.x - 20, y - h * 0.1], [card.x, y + h]], { size: 14, at: 0.5, flip: true }, head);
+    });
+  }
+
+  let waiting = 0;
+  const resized = new ResizeObserver(() => {
+    cancelAnimationFrame(waiting);
+    waiting = requestAnimationFrame(draw);
+  });
+  [page, ...stages.flatMap(({ label, cards }) => [label, ...cards])].forEach((el) => resized.observe(el));
+</script>
+
+<style is:global>
+  /* Three text sizes in the chart: headings, card titles, and everything else (the one-off
+     notice is a step smaller). All spacing is in steps of 0.5rem.
+     --drop is the space the arrows get between a heading and its cards. */
   .begin-page {
-    --card-surface: rgba(255, 253, 248, 0.78);
+    --gap: 1.5rem;
+    --drop: 5rem;
+    --text: 1rem;
+    position: relative;
+    max-width: 56rem;
+    margin: 0 auto;
+    text-align: center;
   }
 
-  .begin-page :global(.begin-intro) {
-    max-width: 58rem;
-    margin-bottom: clamp(2.5rem, 6vw, 4.5rem);
+  .begin-page .begin-intro {
+    margin-bottom: 3.5rem;
   }
 
-  .begin-page :global(.begin-intro h1) {
+  .begin-page .begin-intro h1 {
     max-width: none;
-    margin-bottom: 1.5rem;
-    white-space: nowrap;
+    margin: 0 0 1.5rem;
+    text-wrap: balance;
   }
 
-  .begin-page :global(.begin-lede) {
-    max-width: 52rem;
+  .begin-page .begin-intro p {
+    max-width: none;
     margin: 0;
     color: #4d4540;
     font-family: 'DM Sans', sans-serif;
-    font-size: clamp(1.05rem, 1.8vw, 1.2rem);
-    line-height: 1.7;
-  }
-
-  .begin-page :global(.path-grid) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem;
-  }
-
-  .begin-page :global(.path-card) {
-    position: relative;
-    display: flex;
-    min-height: 30rem;
-    flex-direction: column;
-    padding: clamp(1.6rem, 4vw, 2.4rem);
-    overflow: hidden;
-    background: var(--card-surface);
-    border: 1px solid var(--border);
-    border-top: 4px solid var(--burgundy);
-    border-radius: 0.25rem;
-    box-shadow: 0 16px 40px rgba(57, 38, 30, 0.055);
-  }
-
-  .begin-page :global(.path-card:nth-child(even)) {
-    border-top-color: var(--brass);
-  }
-
-  .begin-page--classes :global(.step-heading) {
-    display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
-    margin: clamp(2.5rem, 6vw, 3.5rem) 0 1.25rem;
-  }
-
-  .begin-page--classes :global(.step-heading:first-of-type) {
-    margin-top: 0;
-  }
-
-  .begin-page--classes :global(.step-intro) {
-    max-width: 46rem;
-    margin: -0.5rem 0 1.25rem;
-    color: #4d4540;
-  }
-
-  .begin-page--classes :global(.step-number) {
-    color: var(--brass);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .begin-page--classes :global(.path-card) {
-    min-height: 0;
-  }
-
-  .begin-page :global(.path-number) {
-    position: absolute;
-    top: 0.5rem;
-    right: 1rem;
-    color: rgba(189, 145, 69, 0.15);
-    font-family: 'Newsreader', Georgia, serif;
-    font-size: clamp(4.75rem, 9vw, 7rem);
-    font-weight: 700;
-    letter-spacing: -0.06em;
-    line-height: 1;
-    pointer-events: none;
-  }
-
-  .begin-page :global(.path-label) {
-    position: relative;
-    margin: 0 0 1.4rem;
-    color: var(--sage);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
-  .begin-page :global(.path-card h2) {
-    position: relative;
-    max-width: 12ch;
-    margin: 0 0 1.1rem;
-    padding: 0;
-    color: var(--ink);
-    font-size: clamp(1.7rem, 3.2vw, 2.25rem);
-    border: 0;
-  }
-
-  .begin-page :global(.path-card h2::before) {
-    display: none;
-  }
-
-  .begin-page :global(.path-card > p:not(.path-label):not(.alternate-note)) {
-    position: relative;
-    margin: 0;
-    color: #514943;
-    line-height: 1.65;
-  }
-
-  .begin-page :global(.path-benefits) {
-    margin: 1rem 0 0;
-    padding-left: 1.15rem;
-    color: #514943;
-  }
-
-  .begin-page :global(.path-benefits li) {
-    padding: 0.12rem 0 0.12rem 0.25rem;
-  }
-
-  .begin-page :global(.practice-times) {
-    margin: 1.15rem 0 0;
-    border-top: 1px solid var(--border);
-  }
-
-  .begin-page :global(.practice-times div) {
-    display: grid;
-    grid-template-columns: 6.4rem 1fr;
-    gap: 0.8rem;
-    padding: 0.65rem 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .begin-page :global(.practice-times dt) {
-    color: var(--burgundy-dark);
-    font-weight: 700;
-  }
-
-  .begin-page :global(.practice-times dd) {
-    margin: 0;
-    color: #625951;
-    font-size: 0.92rem;
     line-height: 1.5;
   }
 
-  .begin-page :global(.alternate-note) {
-    margin: 1rem 0 0;
-    color: var(--muted);
-    font-size: 0.9rem;
-    line-height: 1.55;
+  .begin-page .begin-intro .begin-lede {
+    font-size: 1.25rem;
   }
 
-  .begin-page :global(.path-actions) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem 1.25rem;
-    margin-top: auto;
-    padding-top: 1.5rem;
+  .begin-page .begin-intro .begin-skip {
+    margin-top: 0.5rem;
+    font-size: var(--text);
   }
 
-  .begin-page :global(.path-link) {
-    align-self: flex-start;
-    margin-top: auto;
-    padding-top: 1.5rem;
+  .begin-page .begin-skip a {
     color: var(--burgundy);
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0.055em;
-    text-decoration: none;
-    text-transform: uppercase;
+    text-decoration-color: var(--brass);
+    text-underline-offset: 0.25em;
   }
 
-  .begin-page :global(.path-actions .path-link) {
-    margin-top: 0;
-    padding-top: 0;
+  .begin-page .flow-arrows {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    fill: none;
+    stroke: var(--burgundy);
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
-  .begin-page :global(.path-link-secondary) {
-    color: var(--sage);
+  .begin-page .flow-stage {
+    scroll-margin-top: 7rem; /* "Skip ahead" lands below the sticky header */
   }
 
-  .begin-page :global(.path-link span),
-  .begin-page :global(.next-step a span) {
-    display: inline-block;
-    margin-left: 0.25rem;
-    transition: transform 0.15s ease;
+  .begin-page .flow-stage + .flow-stage {
+    margin-top: var(--drop);
   }
 
-  .begin-page :global(.path-link:hover span),
-  .begin-page :global(.next-step a:hover span) {
-    transform: translateX(0.25rem);
-  }
-
-  .begin-page :global(.next-step) {
-    display: grid;
-    grid-template-columns: 8rem 1fr auto;
-    align-items: center;
-    gap: 2rem;
-    margin-top: clamp(1.5rem, 4vw, 2.5rem);
-    padding: clamp(1.7rem, 4vw, 2.6rem);
-    background:
-      linear-gradient(120deg, rgba(92, 29, 46, 0.98), rgba(131, 43, 66, 0.94));
-    color: #fff8ec;
-    border-radius: 0.25rem;
-    box-shadow: 0 18px 45px rgba(92, 29, 46, 0.16);
-  }
-
-  .begin-page :global(.next-step-kicker) {
-    margin: 0;
-    color: #e0bd7c;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-  }
-
-  .begin-page :global(.next-step h2) {
-    margin: 0 0 0.35rem;
+  .begin-page h2.flow-label {
+    width: fit-content;
+    max-width: 70%;
+    margin: 0 auto;
     padding: 0;
-    color: #fff8ec;
-    font-size: clamp(1.55rem, 3vw, 2rem);
+    color: var(--burgundy-dark);
+    font-size: 2rem;
+    line-height: 1.15;
     border: 0;
+    text-wrap: balance;
   }
 
-  .begin-page :global(.next-step h2::before) {
+  .begin-page h2.flow-label::before {
     display: none;
   }
 
-  .begin-page :global(.next-step p:not(.next-step-kicker)) {
-    max-width: 35rem;
+  .begin-page .flow-cards {
+    display: grid;
+    gap: var(--gap);
+    margin-top: var(--drop);
+  }
+
+  .begin-page .flow-cards--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .begin-page .flow-cards--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .begin-page .flow-stage--one .flow-cards {
+    justify-content: center;
+    grid-template-columns: minmax(0, calc(50% - var(--gap) / 2));
+  }
+
+  .begin-page .flow-card {
+    position: relative; /* the whole card is the link (.flow-link::after) */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.5rem;
+    background: var(--paper-light);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    box-shadow: 0 8px 24px rgba(57, 38, 30, 0.06);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .begin-page .flow-cards--three .flow-card {
+    padding-inline: 1.25rem;
+  }
+
+  .begin-page .flow-card:hover {
+    border-color: var(--burgundy);
+    box-shadow: 0 12px 28px rgba(57, 38, 30, 0.12);
+  }
+
+  .begin-page .flow-card h3 {
+    margin: 0 0 0.75rem;
+    color: var(--ink);
+    font-size: 1.5rem;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  .begin-page .flow-card p,
+  .begin-page .flow-link {
+    font-size: var(--text);
+    line-height: 1.5;
+  }
+
+  .begin-page .flow-card p {
     margin: 0;
-    color: rgba(255, 248, 236, 0.8);
-    font-size: 0.94rem;
-    line-height: 1.55;
+    color: #514943;
+    text-wrap: balance;
   }
 
-  .begin-page :global(.next-step > a) {
-    white-space: nowrap;
-    color: #fff8ec;
-    font-size: 0.78rem;
+  /* When and where, on light gray, apart from the sentence below it. */
+  .begin-page .flow-facts {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.625rem 0.25rem;
+    background: #f1efec;
+    border-radius: 0.375rem;
+  }
+
+  .begin-page .flow-card p.flow-note {
+    margin-top: 0.75rem;
+  }
+
+  .begin-page .flow-note a {
+    position: relative; /* above the card's own link */
+    z-index: 1;
+    color: var(--burgundy);
+    text-decoration-color: var(--brass);
+    text-underline-offset: 0.2em;
+  }
+
+  .begin-page .flow-card p.flow-alert {
+    margin-top: 0.5rem;
+    color: var(--burgundy-dark);
+    font-size: 0.875rem;
+  }
+
+  .begin-page .flow-link {
+    margin-top: auto;
+    padding-top: 1rem;
+    color: var(--burgundy);
     font-weight: 700;
-    letter-spacing: 0.06em;
-    text-decoration-color: rgba(255, 248, 236, 0.45);
-    text-transform: uppercase;
+    text-decoration: none;
   }
 
-  @media (max-width: 760px) {
-    .begin-page :global(.path-grid) {
-      grid-template-columns: 1fr;
+  .begin-page .flow-card:hover .flow-link {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .begin-page .flow-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 0.5rem;
+  }
+
+  .begin-page .flow-link:focus-visible {
+    outline: none;
+  }
+
+  .begin-page .flow-link:focus-visible::after {
+    outline: 3px solid var(--burgundy);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 620px) {
+    .begin-page {
+      --gap: 1rem;
+      --drop: 4rem;
+      --text: 0.9375rem;
     }
 
-    .begin-page :global(.path-card) {
-      min-height: 0;
+    .begin-page .begin-intro {
+      margin-bottom: 2.5rem;
     }
 
-    .begin-page :global(.next-step) {
-      grid-template-columns: 1fr;
-      gap: 0.8rem;
+    .begin-page .begin-intro h1 {
+      margin-bottom: 1rem;
     }
 
-    .begin-page :global(.next-step > a) {
-      margin-top: 0.5rem;
-      justify-self: start;
+    .begin-page .begin-intro .begin-lede {
+      font-size: 1.125rem;
+    }
+
+    .begin-page h2.flow-label {
+      max-width: none;
+      font-size: 1.625rem;
+    }
+
+    .begin-page #more .flow-label {
+      max-width: calc(100% - 6rem); /* room for the arrow beside it */
+    }
+
+    .begin-page .flow-card {
+      padding: 1rem 0.5rem;
+    }
+
+    .begin-page .flow-card h3 {
+      font-size: 1.25rem;
+    }
+
+    .begin-page .flow-cards--two .flow-card {
+      padding-inline: 0.375rem;
+    }
+
+    .begin-page .flow-cards--two .flow-facts {
+      padding-inline: 0.125rem;
+    }
+
+    .begin-page .flow-cards--two .flow-facts p {
+      font-size: 0.875rem;
+    }
+
+    .begin-page .flow-cards--three .flow-facts {
+      padding-inline: 0.75rem;
+    }
+
+    .begin-page .flow-stage--one .flow-cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Three choices: a list, with the arrows coming in from the left. */
+    .begin-page .flow-cards--three {
+      grid-template-columns: minmax(0, 1fr);
+      margin-top: 2rem;
+      padding-left: 3rem;
+    }
+
+    .begin-page .flow-cards--three .flow-card {
+      align-items: flex-start;
+      padding: 1rem;
+      text-align: left;
+    }
+
+    .begin-page .flow-cards--three .flow-link {
+      padding-top: 0.5rem;
     }
   }
 
-  @media (max-width: 420px) {
-    .begin-page :global(.begin-intro h1) {
-      white-space: normal;
+  /* Each arrow is drawn once, as it comes into view. */
+  @media (prefers-reduced-motion: no-preference) {
+    .begin-page .flow-arrows g:not(.is-there) path:first-child {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
     }
 
-    .begin-page :global(.practice-times div) {
-      grid-template-columns: 1fr;
-      gap: 0.15rem;
+    .begin-page .flow-arrows g:not(.is-there) .flow-arrows__tip {
+      opacity: 0;
     }
+
+    .begin-page .flow-arrows g.is-drawing:not(.is-there) path:first-child {
+      animation: flow-draw 0.9s ease-in-out forwards;
+    }
+
+    .begin-page .flow-arrows g.is-drawing:not(.is-there) .flow-arrows__tip {
+      animation: flow-tip 0.15s 0.8s forwards;
+    }
+  }
+
+  @keyframes flow-draw {
+    to { stroke-dashoffset: 0; }
+  }
+
+  @keyframes flow-tip {
+    to { opacity: 1; }
   }
 </style>

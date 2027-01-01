@@ -202,10 +202,11 @@
   flex-direction: column;
   padding: 0.7rem 0.7rem 0;
   cursor: pointer;
+  transform: translateZ(1px); /* a hair above the card itself, or Safari sometimes gives the card the click */
 }
 
 .teacher-cards--turning .instructor-card__details {
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(1px); /* as on the front: see below */
   pointer-events: none;
 }
 
