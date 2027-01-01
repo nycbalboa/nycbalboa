@@ -3,292 +3,305 @@ import Layout from '../layouts/Layout.astro';
 import { Content } from '../content/begin.md';
 ---
 <Layout title="Begin Your Journey — NYC Balboa">
-  <div class="begin-page begin-page--classes"><Content /></div>
+  <div class="begin-page"><Content /></div>
 </Layout>
 
-<style>
+<style is:global>
+  /* A flow chart: label → cards, joined by lines. --gap is the space between cards and
+     --drop the height of the lines, so the lines always meet the middle of the cards. */
   .begin-page {
-    --card-surface: rgba(255, 253, 248, 0.78);
+    --gap: 1.25rem;
+    --drop: 2.75rem;
+    --line: 2px solid var(--brass);
+    max-width: 56rem;
+    margin: 0 auto;
+    text-align: center;
   }
 
-  .begin-page :global(.begin-intro) {
-    max-width: 58rem;
-    margin-bottom: clamp(2.5rem, 6vw, 4.5rem);
+  .begin-page .begin-intro {
+    margin-bottom: 2rem;
   }
 
-  .begin-page :global(.begin-intro h1) {
+  .begin-page .begin-intro h1 {
     max-width: none;
-    margin-bottom: 1.5rem;
-    white-space: nowrap;
+    margin: 0 0 0.75rem;
   }
 
-  .begin-page :global(.begin-lede) {
-    max-width: 52rem;
+  .begin-page .begin-lede {
+    max-width: none;
     margin: 0;
     color: #4d4540;
     font-family: 'DM Sans', sans-serif;
     font-size: clamp(1.05rem, 1.8vw, 1.2rem);
-    line-height: 1.7;
   }
 
-  .begin-page :global(.path-grid) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem;
+  .begin-page .begin-skip {
+    max-width: none;
+    margin: 0.5rem 0 0;
+    font-size: 0.92rem;
   }
 
-  .begin-page :global(.path-card) {
+  .begin-page .flow-stage {
     position: relative;
-    display: flex;
-    min-height: 30rem;
-    flex-direction: column;
-    padding: clamp(1.6rem, 4vw, 2.4rem);
-    overflow: hidden;
-    background: var(--card-surface);
-    border: 1px solid var(--border);
-    border-top: 4px solid var(--burgundy);
-    border-radius: 0.25rem;
-    box-shadow: 0 16px 40px rgba(57, 38, 30, 0.055);
+    scroll-margin-top: 6.5rem; /* "Skip ahead" lands below the sticky header */
   }
 
-  .begin-page :global(.path-card:nth-child(even)) {
-    border-top-color: var(--brass);
-  }
-
-  .begin-page--classes :global(.step-heading) {
-    display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
-    margin: clamp(2.5rem, 6vw, 3.5rem) 0 1.25rem;
-  }
-
-  .begin-page--classes :global(.step-heading:first-of-type) {
-    margin-top: 0;
-  }
-
-  .begin-page--classes :global(.step-intro) {
-    max-width: 46rem;
-    margin: -0.5rem 0 1.25rem;
-    color: #4d4540;
-  }
-
-  .begin-page--classes :global(.step-number) {
-    color: var(--brass);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .begin-page--classes :global(.path-card) {
-    min-height: 0;
-  }
-
-  .begin-page :global(.path-number) {
-    position: absolute;
-    top: 0.5rem;
-    right: 1rem;
-    color: rgba(189, 145, 69, 0.15);
-    font-family: 'Newsreader', Georgia, serif;
-    font-size: clamp(4.75rem, 9vw, 7rem);
-    font-weight: 700;
-    letter-spacing: -0.06em;
-    line-height: 1;
-    pointer-events: none;
-  }
-
-  .begin-page :global(.path-label) {
+  .begin-page h2.flow-label {
     position: relative;
-    margin: 0 0 1.4rem;
-    color: var(--sage);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
-  .begin-page :global(.path-card h2) {
-    position: relative;
-    max-width: 12ch;
-    margin: 0 0 1.1rem;
-    padding: 0;
-    color: var(--ink);
-    font-size: clamp(1.7rem, 3.2vw, 2.25rem);
+    z-index: 1; /* over the lines */
+    display: block;
+    width: fit-content;
+    margin: 0 auto;
+    padding: 0.55rem 1.5rem;
+    color: #fff8ec;
+    font-size: 1.15rem;
+    line-height: 1.3;
+    letter-spacing: 0;
+    background: var(--burgundy);
     border: 0;
+    border-radius: 999px;
   }
 
-  .begin-page :global(.path-card h2::before) {
+  .begin-page h2.flow-label::before {
     display: none;
   }
 
-  .begin-page :global(.path-card > p:not(.path-label):not(.alternate-note)) {
+  .begin-page .flow-cards {
     position: relative;
-    margin: 0;
-    color: #514943;
-    line-height: 1.65;
-  }
-
-  .begin-page :global(.path-benefits) {
-    margin: 1rem 0 0;
-    padding-left: 1.15rem;
-    color: #514943;
-  }
-
-  .begin-page :global(.path-benefits li) {
-    padding: 0.12rem 0 0.12rem 0.25rem;
-  }
-
-  .begin-page :global(.practice-times) {
-    margin: 1.15rem 0 0;
-    border-top: 1px solid var(--border);
-  }
-
-  .begin-page :global(.practice-times div) {
     display: grid;
-    grid-template-columns: 6.4rem 1fr;
-    gap: 0.8rem;
-    padding: 0.65rem 0;
-    border-bottom: 1px solid var(--border);
+    gap: var(--gap);
+    padding-top: var(--drop);
   }
 
-  .begin-page :global(.practice-times dt) {
+  .begin-page .flow-cards--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .begin-page .flow-cards--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .begin-page .flow-stage--one .flow-cards {
+    justify-content: center;
+    grid-template-columns: minmax(0, calc(50% - var(--gap) / 2));
+  }
+
+  .begin-page .flow-card {
+    position: relative; /* the whole card is the link (.flow-link::after) */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.4rem 1.2rem 1.2rem;
+    background: var(--paper-light);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--brass);
+    border-radius: 0.6rem;
+    box-shadow: 0 10px 28px rgba(57, 38, 30, 0.07);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .begin-page .flow-card:hover {
+    border-color: var(--burgundy);
+    box-shadow: 0 14px 32px rgba(57, 38, 30, 0.13);
+  }
+
+  .begin-page .flow-card h3 {
+    margin: 0 0 0.45rem;
     color: var(--burgundy-dark);
-    font-weight: 700;
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: clamp(1.3rem, 2.6vw, 1.6rem);
+    line-height: 1.15;
   }
 
-  .begin-page :global(.practice-times dd) {
+  .begin-page .flow-card p {
     margin: 0;
-    color: #625951;
-    font-size: 0.92rem;
+    color: #514943;
+    font-size: 0.98rem;
     line-height: 1.5;
   }
 
-  .begin-page :global(.alternate-note) {
-    margin: 1rem 0 0;
-    color: var(--muted);
-    font-size: 0.9rem;
-    line-height: 1.55;
+  .begin-page .flow-card p.flow-alert {
+    margin-top: 0.5rem;
+    color: var(--burgundy-dark);
+    font-size: 0.85rem;
   }
 
-  .begin-page :global(.path-actions) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem 1.25rem;
+  .begin-page .flow-link {
     margin-top: auto;
-    padding-top: 1.5rem;
-  }
-
-  .begin-page :global(.path-link) {
-    align-self: flex-start;
-    margin-top: auto;
-    padding-top: 1.5rem;
+    padding-top: 0.9rem;
     color: var(--burgundy);
-    font-size: 0.82rem;
     font-weight: 700;
-    letter-spacing: 0.055em;
     text-decoration: none;
-    text-transform: uppercase;
   }
 
-  .begin-page :global(.path-actions .path-link) {
-    margin-top: 0;
-    padding-top: 0;
+  .begin-page .flow-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 0.6rem;
   }
 
-  .begin-page :global(.path-link-secondary) {
-    color: var(--sage);
+  .begin-page .flow-link:focus-visible {
+    outline: none;
   }
 
-  .begin-page :global(.path-link span),
-  .begin-page :global(.next-step a span) {
-    display: inline-block;
-    margin-left: 0.25rem;
-    transition: transform 0.15s ease;
+  .begin-page .flow-link:focus-visible::after {
+    outline: 3px solid var(--burgundy);
+    outline-offset: 2px;
   }
 
-  .begin-page :global(.path-link:hover span),
-  .begin-page :global(.next-step a:hover span) {
-    transform: translateX(0.25rem);
+  /* ---- Lines: label down to its cards ---- */
+
+  .begin-page .flow-cards::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: calc(50% - 1px);
+    height: calc(var(--drop) / 2);
+    border-left: var(--line);
   }
 
-  .begin-page :global(.next-step) {
-    display: grid;
-    grid-template-columns: 8rem 1fr auto;
-    align-items: center;
-    gap: 2rem;
-    margin-top: clamp(1.5rem, 4vw, 2.5rem);
-    padding: clamp(1.7rem, 4vw, 2.6rem);
-    background:
-      linear-gradient(120deg, rgba(92, 29, 46, 0.98), rgba(131, 43, 66, 0.94));
-    color: #fff8ec;
-    border-radius: 0.25rem;
-    box-shadow: 0 18px 45px rgba(92, 29, 46, 0.16);
+  .begin-page .flow-stage--one .flow-cards::before {
+    height: calc(var(--drop) - 0.5rem);
   }
 
-  .begin-page :global(.next-step-kicker) {
-    margin: 0;
-    color: #e0bd7c;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
+  .begin-page .flow-cards--two::after,
+  .begin-page .flow-cards--three::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--drop) / 2);
+    right: var(--side);
+    left: var(--side);
+    height: calc(var(--drop) / 2 - 0.5rem);
+    border: var(--line);
+    border-bottom: 0;
+    border-radius: 0.6rem 0.6rem 0 0;
   }
 
-  .begin-page :global(.next-step h2) {
-    margin: 0 0 0.35rem;
-    padding: 0;
-    color: #fff8ec;
-    font-size: clamp(1.55rem, 3vw, 2rem);
-    border: 0;
+  .begin-page .flow-cards--two {
+    --side: calc((100% - var(--gap)) / 4 - 1px);
   }
 
-  .begin-page :global(.next-step h2::before) {
-    display: none;
+  .begin-page .flow-cards--three {
+    --side: calc((100% - 2 * var(--gap)) / 6 - 1px);
   }
 
-  .begin-page :global(.next-step p:not(.next-step-kicker)) {
-    max-width: 35rem;
-    margin: 0;
-    color: rgba(255, 248, 236, 0.8);
-    font-size: 0.94rem;
-    line-height: 1.55;
+  .begin-page .flow-cards--three::before {
+    height: calc(var(--drop) - 0.5rem);
   }
 
-  .begin-page :global(.next-step > a) {
-    white-space: nowrap;
-    color: #fff8ec;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-decoration-color: rgba(255, 248, 236, 0.45);
-    text-transform: uppercase;
+  /* Arrowhead on top of every card. */
+  .begin-page .flow-card::before {
+    content: '';
+    position: absolute;
+    bottom: calc(100% + 3px);
+    left: calc(50% - 0.4rem);
+    border: 0.4rem solid transparent;
+    border-top: 0.5rem solid var(--brass);
+    border-bottom: 0;
   }
 
-  @media (max-width: 760px) {
-    .begin-page :global(.path-grid) {
-      grid-template-columns: 1fr;
+  /* ---- Lines: cards down to the next label ---- */
+
+  .begin-page .flow-stage:not(:last-child) {
+    padding-bottom: var(--drop);
+  }
+
+  .begin-page .flow-stage:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: calc(50% - 1px);
+    height: var(--drop);
+    border-left: var(--line);
+  }
+
+  /* Two cards join up first. */
+  .begin-page .flow-stage:first-of-type::after {
+    height: calc(var(--drop) / 2);
+  }
+
+  .begin-page .flow-stage:first-of-type::before {
+    content: '';
+    position: absolute;
+    right: calc((100% - var(--gap)) / 4 - 1px);
+    bottom: calc(var(--drop) / 2);
+    left: calc((100% - var(--gap)) / 4 - 1px);
+    height: calc(var(--drop) / 2);
+    border: var(--line);
+    border-top: 0;
+    border-radius: 0 0 0.6rem 0.6rem;
+  }
+
+  @media (max-width: 620px) {
+    .begin-page {
+      --gap: 0.75rem;
+      --drop: 2.25rem;
     }
 
-    .begin-page :global(.path-card) {
-      min-height: 0;
+    .begin-page .flow-card {
+      padding: 1rem 0.7rem 0.9rem;
     }
 
-    .begin-page :global(.next-step) {
-      grid-template-columns: 1fr;
-      gap: 0.8rem;
+    .begin-page .flow-card p {
+      font-size: 0.92rem;
     }
 
-    .begin-page :global(.next-step > a) {
-      margin-top: 0.5rem;
-      justify-self: start;
-    }
-  }
-
-  @media (max-width: 420px) {
-    .begin-page :global(.begin-intro h1) {
-      white-space: normal;
+    .begin-page .flow-stage--one .flow-cards {
+      grid-template-columns: minmax(0, 1fr);
     }
 
-    .begin-page :global(.practice-times div) {
-      grid-template-columns: 1fr;
-      gap: 0.15rem;
+    /* Three choices: a list hanging off one line, like branches. */
+    .begin-page .flow-cards--three {
+      grid-template-columns: minmax(0, 1fr);
+      padding-top: 1.5rem;
+      padding-left: 2rem;
+    }
+
+    .begin-page .flow-cards--three::before {
+      display: none;
+    }
+
+    /* From the side of the label, across to where the branches hang. */
+    .begin-page .flow-cards--three::after {
+      top: -1.4rem;
+      right: auto;
+      left: 0.6rem;
+      width: calc(50% - 0.6rem);
+      height: 1rem;
+      border-right: 0;
+      border-radius: 0.6rem 0 0 0;
+    }
+
+    .begin-page .flow-cards--three .flow-card {
+      align-items: flex-start;
+      text-align: left;
+    }
+
+    .begin-page .flow-cards--three .flow-card::before {
+      top: calc(50% - 0.4rem);
+      bottom: auto;
+      left: calc(-0.5rem - 1px);
+      border: 0.4rem solid transparent;
+      border-left: 0.5rem solid var(--brass);
+      border-right: 0;
+    }
+
+    /* Each branch runs from the middle of the card above to the middle of this one. */
+    .begin-page .flow-cards--three .flow-card::after {
+      content: '';
+      position: absolute;
+      bottom: calc(50% - 1px);
+      left: calc(-1.4rem - 1px);
+      width: 0.8rem;
+      height: calc(100% + var(--gap) + 1.5rem); /* a little over, in case the card above is taller */
+      border: var(--line);
+      border-top: 0;
+      border-right: 0;
+    }
+
+    .begin-page .flow-cards--three .flow-card:first-child::after {
+      height: calc(50% + 2rem);
     }
   }
 </style>
