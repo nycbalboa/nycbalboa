@@ -1,4 +1,4 @@
-Looking for your next Bal-fix? You’ve come to the right place. Come dance with us.
+Looking for your next Bal-fix? You’ve come to the right place. NYC Balboa is your one-stop resource for all things Balboa in New York City. Find where to dance, where to learn, who’s teaching, and what’s happening in the community. Come dance with us.
 
 - [Calendar](/calendar) See what’s coming up
 - [Begin](/begin) New to Balboa? Start here
