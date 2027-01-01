@@ -7,7 +7,8 @@
 //   details   the card's own lines (contact, favorite song, fun fact…), as HTML.
 //   website   the teacher's own site (the card's "Website" button), if they have one.
 //   bio       the teacher's bio page (the card's "Bio" button).
-//   videos    YouTube video IDs (the part after watch?v=) and a title for each.
+//   videos    YouTube video IDs (the part after watch?v=) and a title for each;
+//             start (optional) begins that many seconds in.
 //   classes   shown on /teachers.   privates   shown on /learn.
 //   Both pages shuffle the cards on every visit (src/components/TeacherCards.astro).
 
@@ -40,10 +41,11 @@ export default [
     photo: "/images/chad-mills.jpg",
     alt: "Portrait of Chad Mills",
     details: [
+      "<p><strong>Favorite Balboa song</strong><br /><em>“I Got Rhythm”</em> by the Jo Jones Trio</p>",
+      "<p><strong>Tagline</strong><br /><em>’Tain’t what you do</em></p>",
     ],
     videos: [
-      { id: "3D7YA0jDY84", title: "Great Lakes Balboa Escape 2019, Mix and Match finals: Brittany and Chad" },
-      { id: "5xKwkXhQ6_E", title: "All Balboa Weekend 2019, Amateur ACBC: Lindsey and Chad" },
+      { id: "uwOxMXbwkPY", start: 319, title: "Hot Rhythm Holiday 2020, Advanced Balboa Mix and Match finals" },
     ],
     classes: false,
     privates: true,

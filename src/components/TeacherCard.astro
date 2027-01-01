@@ -25,7 +25,7 @@ const { teacher } = Astro.props;
       {teacher.videos.length > 0 && (
         <div class="instructor-card__videos">
           {teacher.videos.map((video) => (
-            <iframe src={`https://www.youtube-nocookie.com/embed/${video.id}`} title={video.title} loading="lazy" allowfullscreen></iframe>
+            <iframe src={`https://www.youtube-nocookie.com/embed/${video.id}${video.start ? `?start=${video.start}` : ''}`} title={video.title} loading="lazy" allowfullscreen></iframe>
           ))}
         </div>
       )}
