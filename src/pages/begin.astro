@@ -1,21 +1,205 @@
 ---
+// The words are in src/content/begin.md. This page adds the look: a flow chart drawn like an
+// old dance-step diagram, with footprints walking from card to card.
 import Layout from '../layouts/Layout.astro';
 import { Content } from '../content/begin.md';
 ---
 <Layout title="Begin Your Journey — NYC Balboa">
-  <div class="begin-page"><Content /></div>
+  <div class="begin-page" data-begin>
+    <svg class="flow-sprite" aria-hidden="true" width="0" height="0">
+      <defs>
+        <!-- Shoe prints, toes up, middle at 0,0. A flat shoe and a heel. -->
+        <g id="print-flat">
+          <path d="M0-11C4-11 5.2-7 4.8-3 4.5 0 3.6 1.2 3.6 3H-3C-3 1-4.4-1-4.6-4-4.8-8-3.4-11 0-11Z" />
+          <path d="M-3 5H3.6V8.2A3.3 3.3 0 0 1-3 8.2Z" />
+        </g>
+        <g id="print-heel">
+          <path d="M.4-11C3.2-9.6 4.4-6 4-2.6 3.6.4 2 2.6.4 2.6S-3-.4-3.4-3C-3.8-6.2-2-9.8.4-11Z" />
+          <circle cx=".2" cy="8" r="2.1" />
+        </g>
+
+        <g id="icon-record">
+          <circle cx="24" cy="24" r="21" fill="#2b2322" />
+          <g fill="none" stroke="#6b5c57" stroke-width="1"><circle cx="24" cy="24" r="17" /><circle cx="24" cy="24" r="13.5" /></g>
+          <path d="M24 7a17 17 0 0 1 12 5M24 41a17 17 0 0 1-12-5" fill="none" stroke="#d9cfc4" stroke-width="1.6" stroke-linecap="round" />
+          <circle cx="24" cy="24" r="8.5" fill="var(--burgundy)" />
+          <path d="M19 21.5h10M20 27h8" stroke="#e0bd7c" stroke-width="1.4" stroke-linecap="round" />
+          <circle cx="24" cy="24" r="1.6" fill="var(--paper-light)" />
+        </g>
+        <g id="icon-cymbal">
+          <path d="M24 17v20M24 35l-9 9M24 35l9 9M24 35v9" fill="none" stroke="#2b2322" stroke-width="2.4" stroke-linecap="round" />
+          <g transform="rotate(-9 24 15)">
+            <path d="M2 17C10 12.5 18 12 20 9.5h8C30 12 38 12.5 46 17 36 20 12 20 2 17Z" fill="var(--brass)" />
+            <path d="M11 16.4c8 1.2 18 1.2 26 0" fill="none" stroke="#8a6426" stroke-width="1.2" stroke-linecap="round" />
+            <path d="M24 5v5" stroke="#2b2322" stroke-width="2.4" stroke-linecap="round" />
+          </g>
+          <path d="M6 5l3 4M14 1l1.5 4.5M42 4l-3 4" stroke="var(--burgundy)" stroke-width="2" stroke-linecap="round" />
+        </g>
+        <g id="icon-metronome">
+          <path d="M18 4h12l9 40H9Z" fill="var(--burgundy)" stroke="var(--burgundy)" stroke-width="2" stroke-linejoin="round" />
+          <path d="M19.5 8h9l5 23h-19Z" fill="var(--paper-light)" />
+          <path d="M24 31 35 6" stroke="#2b2322" stroke-width="2.2" stroke-linecap="round" />
+          <path d="m28 15 6 2.6-2 4.4-6-2.6Z" fill="var(--brass)" />
+          <circle cx="24" cy="37" r="2.4" fill="#e0bd7c" />
+        </g>
+        <g id="icon-notes">
+          <path d="M17 36V11l22-5v25" fill="none" stroke="#2b2322" stroke-width="2.6" stroke-linejoin="round" />
+          <path d="M17 11 39 6v6l-22 5Z" fill="#2b2322" />
+          <ellipse cx="12" cy="37" rx="6" ry="4.6" transform="rotate(-18 12 37)" fill="var(--burgundy)" />
+          <ellipse cx="34" cy="32" rx="6" ry="4.6" transform="rotate(-18 34 32)" fill="var(--brass)" />
+        </g>
+        <g id="icon-star">
+          <path d="m24 4 5.9 12.6 13.8 1.8-10.1 9.5 2.6 13.7L24 34.9l-12.2 6.7 2.6-13.7L4.3 18.4l13.8-1.8Z" fill="var(--brass)" stroke="var(--brass)" stroke-width="2" stroke-linejoin="round" />
+          <path d="m24 12 3.3 7.4 8 1-5.9 5.4" fill="none" stroke="#fff3d6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <g id="icon-bowtie">
+          <path d="M22 24C15 15 9 12 4 12c-2 7-2 17 0 24 5 0 11-3 18-12ZM26 24c7-9 13-12 18-12 2 7 2 17 0 24-5 0-11-3-18-12Z" fill="var(--burgundy)" />
+          <path d="M18 24H9M30 24h9" stroke="var(--burgundy-dark)" stroke-width="1.8" stroke-linecap="round" />
+          <rect x="19" y="18" width="10" height="12" rx="3" fill="var(--burgundy-dark)" />
+        </g>
+      </defs>
+    </svg>
+    <Content />
+  </div>
 </Layout>
 
+<script>
+  // The footprints. Measured from where the cards really are, so they fit every screen and
+  // language; two dancers set off on different paths and meet at practice.
+  const page = document.querySelector<HTMLElement>('[data-begin]')!;
+  const NS = 'http://www.w3.org/2000/svg';
+  const stages = [...page.querySelectorAll<HTMLElement>('.flow-stage')].map((stage) => ({
+    label: stage.querySelector<HTMLElement>('.flow-label')!,
+    cards: [...stage.querySelectorAll<HTMLElement>('.flow-card')],
+  }));
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'flow-prints');
+  svg.setAttribute('aria-hidden', 'true');
+  page.prepend(svg);
+
+  type Point = [number, number];
+  const walked = new Set<string>(); // trails already seen: redrawn without walking again
+  const trailsTo = new Map<Element, string[]>();
+  const arrivals = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('is-lit'); // a label's bulbs twinkle as it comes into view
+        for (const name of trailsTo.get(entry.target) ?? []) {
+          walked.add(name);
+          svg.querySelector(`[data-trail="${name}"]`)?.classList.add('is-walking');
+        }
+      }
+    },
+    { rootMargin: '0px 0px -12% 0px' }
+  );
+
+  function draw() {
+    const origin = page.getBoundingClientRect();
+    const small = innerWidth <= 620;
+    const size = small ? 0.72 : 1;
+    const stride = small ? 15 : 20;
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const x = r.left - origin.left;
+      const y = r.top - origin.top;
+      return { x: x + r.width / 2, left: x, top: y, bottom: y + r.height, middle: y + r.height / 2 };
+    };
+    svg.replaceChildren();
+    trailsTo.clear();
+
+    // Footprints along a curve: one every stride, left and right in turn, toes forward.
+    const walk = (name: string, to: Element, shoe: 'flat' | 'heel', curve: [Point, Point, Point, Point], shift = 0) => {
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', `M${curve[0]}C${curve.slice(1).join(' ')}`);
+      const length = path.getTotalLength();
+      const steps = Math.max(2, Math.round(length / stride));
+      const trail = document.createElementNS(NS, 'g');
+      trail.dataset.trail = name;
+      trail.setAttribute('class', `flow-trail flow-trail--${shoe}${walked.has(name) ? ' is-there' : ''}`);
+      for (let i = 0; i < steps; i++) {
+        const at = ((i + 0.5) / steps) * length;
+        const p = path.getPointAtLength(at);
+        const a = path.getPointAtLength(Math.max(0, at - 1));
+        const b = path.getPointAtLength(Math.min(length, at + 1));
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        const side = (i % 2 ? 1 : -1) * 5.5 * size + shift;
+        const place = document.createElementNS(NS, 'g');
+        place.setAttribute('transform', `translate(${p.x - Math.sin(angle) * side} ${p.y + Math.cos(angle) * side}) rotate(${(angle * 180) / Math.PI + 90}) scale(${i % 2 ? size : -size} ${size})`);
+        const print = document.createElementNS(NS, 'use');
+        print.setAttribute('href', `#print-${shoe}`);
+        print.style.animationDelay = `${i * 0.11}s`;
+        place.append(print);
+        trail.append(place);
+      }
+      svg.append(trail);
+      trailsTo.set(to, [...(trailsTo.get(to) ?? []), name]);
+      arrivals.observe(to);
+    };
+    // Straight down out of one thing, straight down into the next.
+    const down = (x1: number, y1: number, x2: number, y2: number): [Point, Point, Point, Point] => {
+      const bend = (y2 - y1) * 0.75;
+      return [[x1, y1], [x1, y1 + bend], [x2, y2 - bend], [x2, y2]];
+    };
+    const pad = small ? 5 : 8;
+    const apart = small ? 9 : 13; // two dancers side by side
+    const [start, practice, more] = stages;
+    const shoes = ['flat', 'heel'] as const;
+
+    const first = box(start.label);
+    const meet = box(practice.label);
+    start.cards.forEach((card, i) => {
+      const c = box(card);
+      const shoe = shoes[i % 2];
+      const lean = (i ? 1 : -1) * apart;
+      walk(`start-${i}`, card, shoe, down(first.x + lean, first.bottom + pad, c.x, c.top - pad));
+      walk(`meet-${i}`, practice.label, shoe, down(c.x, c.bottom + pad, meet.x + lean, meet.top - pad));
+    });
+
+    const floor = box(practice.cards[0]);
+    const next = box(more.label);
+    shoes.forEach((shoe, i) => {
+      const x = (i ? 1 : -1) * apart;
+      walk(`floor-${i}`, practice.cards[0], shoe, down(meet.x + x, meet.bottom + pad, floor.x + x, floor.top - pad));
+      walk(`next-${i}`, more.label, shoe, down(floor.x + x, floor.bottom + pad, next.x + x, next.top - pad));
+    });
+
+    const choices = more.cards.map(box);
+    const stacked = choices.length > 1 && choices[1].top > choices[0].bottom;
+    more.cards.forEach((card, i) => {
+      const c = choices[i];
+      if (!stacked) {
+        walk(`more-${i}`, card, shoes[i % 2], down(next.x + (i - 1) * apart * 1.6, next.bottom + pad, c.x, c.top - pad));
+        return;
+      }
+      // On a phone: down the left-hand side, from each card to the one below.
+      const x = c.left / 2;
+      const from = i ? choices[i - 1].middle + 14 : next.middle;
+      walk(`more-${i}`, card, shoes[i % 2], i ? [[x, from], [x, from + 30], [x, c.middle - 30], [x, c.middle]] : [[next.left - 4, from], [x, from], [x, from + 20], [x, c.middle]]);
+    });
+  }
+
+  let waiting = 0;
+  const resized = new ResizeObserver(() => {
+    cancelAnimationFrame(waiting);
+    waiting = requestAnimationFrame(draw);
+  });
+  [page, ...stages.flatMap(({ label, cards }) => [label, ...cards])].forEach((el) => resized.observe(el));
+  stages.forEach(({ label }) => arrivals.observe(label));
+</script>
+
 <style is:global>
-  /* A flow chart: label → cards, joined by lines. --gap is the space between cards and
-     --drop the height of the lines, so the lines always meet the middle of the cards. */
   .begin-page {
-    --gap: 1.25rem;
-    --drop: 2.75rem;
-    --line: 2px solid var(--brass);
+    --gap: 1.5rem;
+    --drop: 5.5rem; /* room for the footprints between a label and its cards */
+    position: relative;
     max-width: 56rem;
     margin: 0 auto;
     text-align: center;
+  }
+
+  .begin-page .flow-sprite {
+    position: absolute;
   }
 
   .begin-page .begin-intro {
@@ -41,33 +225,100 @@ import { Content } from '../content/begin.md';
     font-size: 0.92rem;
   }
 
+  /* ---- Footprints ---- */
+
+  .begin-page .flow-prints {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .begin-page .flow-trail--flat {
+    fill: var(--burgundy);
+  }
+
+  .begin-page .flow-trail--heel {
+    fill: var(--brass);
+  }
+
+  .begin-page .flow-trail use {
+    opacity: 0;
+  }
+
+  .begin-page .flow-trail.is-there use {
+    opacity: 1;
+  }
+
+  .begin-page .flow-trail.is-walking:not(.is-there) use {
+    animation: flow-step 0.3s ease-out both;
+  }
+
+  @keyframes flow-step {
+    from { opacity: 0; transform: scale(1.7); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ---- Labels: little dance hall marquees ---- */
+
   .begin-page .flow-stage {
     position: relative;
     scroll-margin-top: 6.5rem; /* "Skip ahead" lands below the sticky header */
   }
 
+  .begin-page .flow-stage:not(:last-child) {
+    padding-bottom: var(--drop);
+  }
+
   .begin-page h2.flow-label {
     position: relative;
-    z-index: 1; /* over the lines */
     display: block;
     width: fit-content;
     margin: 0 auto;
-    padding: 0.55rem 1.5rem;
+    padding: 1rem 2rem;
     color: #fff8ec;
-    font-size: 1.15rem;
-    line-height: 1.3;
+    font-size: clamp(1.25rem, 2.6vw, 1.6rem);
+    font-style: italic;
+    line-height: 1.2;
     letter-spacing: 0;
     background: var(--burgundy);
     border: 0;
-    border-radius: 999px;
+    border-radius: 1rem;
+    box-shadow: 0 8px 22px rgba(92, 29, 46, 0.25);
   }
 
-  .begin-page h2.flow-label::before {
-    display: none;
+  /* The bulbs: bright ones that go on and off over dim ones. */
+  .begin-page h2.flow-label::before,
+  .begin-page h2.flow-label::after {
+    content: '';
+    display: block;
+    position: absolute;
+    inset: 0.3rem;
+    width: auto;
+    height: auto;
+    background: none;
+    border: 4px dotted #b07c38;
+    border-radius: 0.75rem;
   }
+
+  .begin-page h2.flow-label::after {
+    border-color: #f6dba2;
+  }
+
+  .begin-page h2.flow-label.is-lit::after {
+    animation: flow-bulbs 0.8s steps(1) 4;
+  }
+
+  @keyframes flow-bulbs {
+    0%, 100% { opacity: 0; }
+    50% { opacity: 1; }
+  }
+
+  /* ---- Cards ---- */
 
   .begin-page .flow-cards {
-    position: relative;
     display: grid;
     gap: var(--gap);
     padding-top: var(--drop);
@@ -91,25 +342,37 @@ import { Content } from '../content/begin.md';
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 1.4rem 1.2rem 1.2rem;
+    padding: 1.3rem 1.2rem 1.2rem;
     background: var(--paper-light);
     border: 1px solid var(--border);
-    border-top: 3px solid var(--brass);
-    border-radius: 0.6rem;
-    box-shadow: 0 10px 28px rgba(57, 38, 30, 0.07);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    border-radius: 0.9rem;
+    box-shadow: 0 10px 28px rgba(57, 38, 30, 0.1);
+    transform: rotate(-1.2deg);
+    transition: transform 0.3s cubic-bezier(0.3, 1.8, 0.5, 1), box-shadow 0.2s ease;
   }
 
-  .begin-page .flow-card:hover {
-    border-color: var(--burgundy);
-    box-shadow: 0 14px 32px rgba(57, 38, 30, 0.13);
+  .begin-page .flow-card:nth-child(even) {
+    transform: rotate(1.2deg);
+  }
+
+  .begin-page .flow-card:hover,
+  .begin-page .flow-card:focus-within {
+    transform: translateY(-5px) rotate(0deg) scale(1.02);
+    box-shadow: 0 18px 36px rgba(57, 38, 30, 0.17);
+  }
+
+  .begin-page .flow-icon {
+    width: 3.6rem;
+    height: 3.6rem;
+    margin-bottom: 0.7rem;
+    overflow: visible;
   }
 
   .begin-page .flow-card h3 {
     margin: 0 0 0.45rem;
     color: var(--burgundy-dark);
     font-family: 'Newsreader', Georgia, serif;
-    font-size: clamp(1.3rem, 2.6vw, 1.6rem);
+    font-size: clamp(1.3rem, 2.6vw, 1.65rem);
     line-height: 1.15;
   }
 
@@ -138,7 +401,7 @@ import { Content } from '../content/begin.md';
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: 0.6rem;
+    border-radius: 0.9rem;
   }
 
   .begin-page .flow-link:focus-visible {
@@ -150,97 +413,50 @@ import { Content } from '../content/begin.md';
     outline-offset: 2px;
   }
 
-  /* ---- Lines: label down to its cards ---- */
-
-  .begin-page .flow-cards::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: calc(50% - 1px);
-    height: calc(var(--drop) / 2);
-    border-left: var(--line);
+  /* Point at a card and its picture plays along. */
+  .begin-page .flow-card:hover .flow-icon {
+    animation: flow-wag 0.5s ease-in-out infinite alternate;
   }
 
-  .begin-page .flow-stage--one .flow-cards::before {
-    height: calc(var(--drop) - 0.5rem);
+  .begin-page .flow-card:hover .flow-icon--record {
+    animation: flow-spin 1.8s linear infinite;
   }
 
-  .begin-page .flow-cards--two::after,
-  .begin-page .flow-cards--three::after {
-    content: '';
-    position: absolute;
-    top: calc(var(--drop) / 2);
-    right: var(--side);
-    left: var(--side);
-    height: calc(var(--drop) / 2 - 0.5rem);
-    border: var(--line);
-    border-bottom: 0;
-    border-radius: 0.6rem 0.6rem 0 0;
+  .begin-page .flow-card:hover .flow-icon--notes,
+  .begin-page .flow-card:hover .flow-icon--star {
+    animation: flow-hop 0.35s ease-out infinite alternate;
   }
 
-  .begin-page .flow-cards--two {
-    --side: calc((100% - var(--gap)) / 4 - 1px);
+  @keyframes flow-wag {
+    from { transform: rotate(-9deg); }
+    to { transform: rotate(9deg); }
   }
 
-  .begin-page .flow-cards--three {
-    --side: calc((100% - 2 * var(--gap)) / 6 - 1px);
+  @keyframes flow-spin {
+    to { transform: rotate(360deg); }
   }
 
-  .begin-page .flow-cards--three::before {
-    height: calc(var(--drop) - 0.5rem);
-  }
-
-  /* Arrowhead on top of every card. */
-  .begin-page .flow-card::before {
-    content: '';
-    position: absolute;
-    bottom: calc(100% + 3px);
-    left: calc(50% - 0.4rem);
-    border: 0.4rem solid transparent;
-    border-top: 0.5rem solid var(--brass);
-    border-bottom: 0;
-  }
-
-  /* ---- Lines: cards down to the next label ---- */
-
-  .begin-page .flow-stage:not(:last-child) {
-    padding-bottom: var(--drop);
-  }
-
-  .begin-page .flow-stage:not(:last-child)::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: calc(50% - 1px);
-    height: var(--drop);
-    border-left: var(--line);
-  }
-
-  /* Two cards join up first. */
-  .begin-page .flow-stage:first-of-type::after {
-    height: calc(var(--drop) / 2);
-  }
-
-  .begin-page .flow-stage:first-of-type::before {
-    content: '';
-    position: absolute;
-    right: calc((100% - var(--gap)) / 4 - 1px);
-    bottom: calc(var(--drop) / 2);
-    left: calc((100% - var(--gap)) / 4 - 1px);
-    height: calc(var(--drop) / 2);
-    border: var(--line);
-    border-top: 0;
-    border-radius: 0 0 0.6rem 0.6rem;
+  @keyframes flow-hop {
+    to { transform: translateY(-7px) rotate(6deg); }
   }
 
   @media (max-width: 620px) {
     .begin-page {
       --gap: 0.75rem;
-      --drop: 2.25rem;
+      --drop: 4.25rem;
+    }
+
+    .begin-page h2.flow-label {
+      padding: 0.9rem 1.5rem;
     }
 
     .begin-page .flow-card {
       padding: 1rem 0.7rem 0.9rem;
+    }
+
+    .begin-page .flow-icon {
+      width: 2.9rem;
+      height: 2.9rem;
     }
 
     .begin-page .flow-card p {
@@ -251,57 +467,41 @@ import { Content } from '../content/begin.md';
       grid-template-columns: minmax(0, 1fr);
     }
 
-    /* Three choices: a list hanging off one line, like branches. */
+    /* Three choices: a list, with the footprints passing on the left. */
     .begin-page .flow-cards--three {
       grid-template-columns: minmax(0, 1fr);
-      padding-top: 1.5rem;
-      padding-left: 2rem;
-    }
-
-    .begin-page .flow-cards--three::before {
-      display: none;
-    }
-
-    /* From the side of the label, across to where the branches hang. */
-    .begin-page .flow-cards--three::after {
-      top: -1.4rem;
-      right: auto;
-      left: 0.6rem;
-      width: calc(50% - 0.6rem);
-      height: 1rem;
-      border-right: 0;
-      border-radius: 0.6rem 0 0 0;
+      padding-top: 2.5rem;
+      padding-left: 2.5rem;
     }
 
     .begin-page .flow-cards--three .flow-card {
-      align-items: flex-start;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 0.9rem;
+      align-items: center;
+      justify-items: start;
       text-align: left;
     }
 
-    .begin-page .flow-cards--three .flow-card::before {
-      top: calc(50% - 0.4rem);
-      bottom: auto;
-      left: calc(-0.5rem - 1px);
-      border: 0.4rem solid transparent;
-      border-left: 0.5rem solid var(--brass);
-      border-right: 0;
+    .begin-page .flow-cards--three .flow-icon {
+      grid-row: 1 / 4;
+      margin: 0 0 0 0.3rem;
     }
 
-    /* Each branch runs from the middle of the card above to the middle of this one. */
-    .begin-page .flow-cards--three .flow-card::after {
-      content: '';
-      position: absolute;
-      bottom: calc(50% - 1px);
-      left: calc(-1.4rem - 1px);
-      width: 0.8rem;
-      height: calc(100% + var(--gap) + 1.5rem); /* a little over, in case the card above is taller */
-      border: var(--line);
-      border-top: 0;
-      border-right: 0;
+    .begin-page .flow-cards--three .flow-link {
+      padding-top: 0.4rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .begin-page .flow-trail use {
+      opacity: 1;
     }
 
-    .begin-page .flow-cards--three .flow-card:first-child::after {
-      height: calc(50% + 2rem);
+    .begin-page .flow-trail.is-walking use,
+    .begin-page .flow-card:hover .flow-icon,
+    .begin-page h2.flow-label::after {
+      animation: none !important;
     }
   }
 </style>
