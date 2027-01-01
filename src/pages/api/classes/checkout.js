@@ -2,12 +2,12 @@
 // The price is always worked out here from the sheet, never taken from the form.
 // "option" is "series" (this series only) or "bundle" (Balboa 1 + the Balboa 2
 // after it, advance only).
-// The checkout holds the spot for about 30 minutes (src/lib/classes/holds.js).
+// The checkout holds the spot for 10 minutes (src/lib/classes/holds.js).
 
 import { isPreview, RATES, ROLES, WAIVER_VERSION } from '../../../lib/classes/config.js';
 import { loadClasses, shortDay } from '../../../lib/classes/model.js';
 import { getEnv } from '../../../lib/classes/env.js';
-import { CHECKOUT_COOKIE, HOLD_MINUTES, releaseHold, spotIsHeld } from '../../../lib/classes/holds.js';
+import { CHECKOUT_COOKIE, CHECKOUT_MINUTES, releaseHold, spotIsHeld } from '../../../lib/classes/holds.js';
 import { createCheckoutSession, StripeNotConfiguredError } from '../../../lib/stripe.js';
 
 export const prerender = false;
@@ -92,7 +92,7 @@ export async function POST(context) {
       payment_intent_data: { description, metadata },
       success_url: `${origin}/classes/thanks?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/api/classes/cancel?series=${series.key}`,
-      expires_at: Math.floor(Date.now() / 1000) + HOLD_MINUTES * 60,
+      expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_MINUTES * 60,
     });
 
     let held = true;
@@ -114,7 +114,7 @@ export async function POST(context) {
       return back(`held-${role.toLowerCase()}`);
     }
     cookies.set(CHECKOUT_COOKIE, session.id, {
-      path: '/', maxAge: HOLD_MINUTES * 60, httpOnly: true, secure: origin.startsWith('https:'), sameSite: 'lax',
+      path: '/', maxAge: CHECKOUT_MINUTES * 60, httpOnly: true, secure: origin.startsWith('https:'), sameSite: 'lax',
     });
     return seeOther(session.url);
   } catch (error) {
