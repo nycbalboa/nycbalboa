@@ -97,6 +97,7 @@ export default [
     photo: "/images/michael-tan.jpg",
     alt: "Michael Tan smiling at a dance, in a light blue knit shirt",
     details: [
+      "<p class=\"instructor-card__contact\"><a href=\"https://www.instagram.com/michaeltangelo/\">@michaeltangelo on Instagram</a></p>",
       "<p><strong>Favorite Balboa song</strong><br /><em>“Flight of the Foo Birds”</em> by Count Basie</p>",
       "<p><strong>Tagline</strong><br /><em>Balboa is easier than you think, until you overthink. Enjoy the journey.</em></p>",
     ],
