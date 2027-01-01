@@ -3,7 +3,7 @@
 // Each card shows its photo and turns over to the details as you scroll to it. Off screen
 // it goes back to the photo, ready for next time. With a mouse, pointing at a card shows
 // its details, moving away brings the photo back, and the card leans toward the cursor.
-// Tapping the photo or the round arrow turns it by hand.
+// A tap anywhere on a card, or the round arrow, turns it by hand, either way.
 // Without JavaScript they show in the order of src/data/teachers.js, both sides at once.
 import TeacherCard from './TeacherCard.astro';
 
@@ -40,6 +40,9 @@ const { teachers } = Astro.props;
     const turn = (card: HTMLElement, over = true) => {
       waiting.delete(card);
       card.classList.toggle(TURNED, over);
+      // Turned back to the photo while a video plays: a fresh copy stops it.
+      const playing = document.activeElement;
+      if (!over && playing instanceof HTMLIFrameElement && card.contains(playing)) playing.replaceWith(playing.cloneNode());
     };
     // Someone is playing a video or has tabbed into the details: leave it open.
     const inUse = (card: HTMLElement) =>
@@ -53,8 +56,17 @@ const { teachers } = Astro.props;
       };
       card.querySelector('.instructor-card__turn')?.addEventListener('click', flip);
       card.querySelector('.instructor-card__front')?.addEventListener('click', flip);
+      const details = card.querySelector('.instructor-card__details');
       // Tabbing into the details brings them to the front.
-      card.querySelector('.instructor-card__details')?.addEventListener('focusin', () => turn(card));
+      details?.addEventListener('focusin', () => turn(card));
+      // A tap on the details, other than on a link, turns the card back. Not with a mouse:
+      // there the card follows the cursor, and a click may be someone selecting text.
+      let pointer = 'mouse';
+      card.addEventListener('pointerdown', (event) => (pointer = event.pointerType));
+      details?.addEventListener('click', (event) => {
+        if (pointer === 'mouse' || (event.target as Element).closest('a, button')) return;
+        flip();
+      });
 
       // The short waits keep cards from flapping when the cursor only crosses them.
       card.addEventListener('pointerenter', (event) => {
