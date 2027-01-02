@@ -98,7 +98,7 @@ const onList = Astro.cookies.get(LIST_COOKIE)?.value === '1';
 // and picking it swaps the payment part of the form for the waitlist.
 const waitRole = fullRoles.length === 1 && defaultRole ? fullRoles[0] : null;
 // Sent back from a waitlist or checkout attempt: open the waitlist straight away.
-const waitPicked = Boolean(waitRole) && ['waitlist-form', `full-${waitRole.toLowerCase()}`].includes(params.get('problem') ?? '');
+const waitPicked = Boolean(waitRole) && ['waitlist-form', `full-${waitRole.toLowerCase()}`, `held-${waitRole.toLowerCase()}`].includes(params.get('problem') ?? '');
 const roleNoun = { Lead: 'lead', Follow: 'follow' };
 const rolePlural = { Lead: 'Leads', Follow: 'Follows' };
 
