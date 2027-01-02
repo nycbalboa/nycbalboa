@@ -59,6 +59,23 @@ export function createCheckoutSession(env, params) {
   return stripeRequest(env, 'POST', '/checkout/sessions', params);
 }
 
+// Every checkout created since a time (Unix seconds), newest first.
+export async function listCheckoutSessions(env, since) {
+  const sessions = [];
+  for (;;) {
+    const last = sessions[sessions.length - 1];
+    const query = new URLSearchParams({ 'created[gte]': since, limit: 100, ...(last ? { starting_after: last.id } : {}) });
+    const page = await stripeRequest(env, 'GET', `/checkout/sessions?${query}`);
+    sessions.push(...page.data);
+    if (!page.has_more || page.data.length === 0) return sessions;
+  }
+}
+
+// Closes an unpaid checkout page; Stripe refuses if it's already paid or closed.
+export function expireCheckoutSession(env, sessionId) {
+  return stripeRequest(env, 'POST', `/checkout/sessions/${encodeURIComponent(sessionId)}/expire`);
+}
+
 export function retrieveCheckoutSession(env, sessionId) {
   return stripeRequest(env, 'GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`);
 }

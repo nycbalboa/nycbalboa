@@ -365,6 +365,9 @@ export function buildClasses(
     nextLevel1,
     running,
     mode,
+    // Payments already on the sheet, so a paid checkout isn't counted twice
+    // (empty on cached reads, which leave payment IDs out).
+    recordedPayments: new Set(registrationRows.map((row) => text(row[9])).filter(Boolean)),
   };
 }
 

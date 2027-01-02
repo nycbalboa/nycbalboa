@@ -70,6 +70,8 @@ const bundle = series?.bundle?.available ? series.bundle : null;
 const bundleOnlyFull = bundle && ROLES.some((role) => bundle.spotsLeft[role] <= 0 && series.spotsLeft[role] > 0);
 const option = bundle && params.get('option') !== 'series' && !bundleOnlyFull ? 'bundle' : 'series';
 const fullRoles = series ? ROLES.filter((role) => series.spotsLeft[role] <= 0) : [];
+// The last spot in this role is held by someone at checkout, so offer its waitlist too.
+const heldRole = series ? ROLES.find((role) => params.get('problem') === `held-${role.toLowerCase()}` && series.spotsLeft[role] > 0) : null;
 const defaultRole = series ? ROLES.find((role) => series.spotsLeft[role] > 0 || bundle?.spotsLeft[role] > 0) : null;
 const orderTeachers = pairOrderer();
 const weekRows = (week) => ({
@@ -96,7 +98,7 @@ const onList = Astro.cookies.get(LIST_COOKIE)?.value === '1';
 // and picking it swaps the payment part of the form for the waitlist.
 const waitRole = fullRoles.length === 1 && defaultRole ? fullRoles[0] : null;
 // Sent back from a waitlist or checkout attempt: open the waitlist straight away.
-const waitPicked = Boolean(waitRole) && ['waitlist-form', `full-${waitRole.toLowerCase()}`].includes(params.get('problem') ?? '');
+const waitPicked = Boolean(waitRole) && ['waitlist-form', `full-${waitRole.toLowerCase()}`, `held-${waitRole.toLowerCase()}`].includes(params.get('problem') ?? '');
 const roleNoun = { Lead: 'lead', Follow: 'follow' };
 const rolePlural = { Lead: 'Leads', Follow: 'Follows' };
 
@@ -106,6 +108,8 @@ const problems = {
   'bundle-closed': 'The online Balboa 1 + 2 bundle closes when Balboa 1 starts, so it’s no longer available for this series.',
   'full-lead': 'Sorry, the last lead spot just filled.',
   'full-follow': 'Sorry, the last follow spot just filled.',
+  'held-lead': 'Someone is checking out with the last lead spot right now. If they don’t finish, it opens up again within about ten minutes. Try again then, or join the waitlist.',
+  'held-follow': 'Someone is checking out with the last follow spot right now. If they don’t finish, it opens up again within about ten minutes. Try again then, or join the waitlist.',
   canceled: 'Checkout canceled. You haven’t been charged.',
   payment: 'We couldn’t start checkout. Please try again in a minute.',
   'stripe-not-set-up': 'Online payment isn’t set up yet (no Stripe key on this site).',
@@ -285,6 +289,17 @@ try {
             </label>
             <label class="field">Name<input id="waitlist-name" name="name" required autocomplete="name" /></label>
             <label class="field">Email<input id="waitlist-email" name="email" type="email" required autocomplete="email" /></label>
+            <button class="button button--secondary" type="submit">Join the waitlist</button>
+          </form>
+        )}
+
+        {heldRole && !waitlisted && (
+          <form class="waitlist" method="post" action="/api/classes/waitlist">
+            <p>Join the {heldRole.toLowerCase()} waitlist and we’ll email you if a spot opens.</p>
+            <input type="hidden" name="series" value={series.key} />
+            <input type="hidden" name="role" value={heldRole} />
+            <label class="field">Name<input id="held-name" name="name" required autocomplete="name" /></label>
+            <label class="field">Email<input id="held-email" name="email" type="email" required autocomplete="email" /></label>
             <button class="button button--secondary" type="submit">Join the waitlist</button>
           </form>
         )}

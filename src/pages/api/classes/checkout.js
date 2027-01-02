@@ -2,10 +2,12 @@
 // The price is always worked out here from the sheet, never taken from the form.
 // "option" is "series" (this series only) or "bundle" (Balboa 1 + the Balboa 2
 // after it, advance only).
+// The checkout holds the spot for 10 minutes (src/lib/classes/holds.js).
 
 import { isPreview, RATES, ROLES, WAIVER_VERSION } from '../../../lib/classes/config.js';
 import { loadClasses, shortDay } from '../../../lib/classes/model.js';
 import { getEnv } from '../../../lib/classes/env.js';
+import { CHECKOUT_COOKIE, CHECKOUT_MINUTES, releaseHold, spotIsHeld } from '../../../lib/classes/holds.js';
 import { createCheckoutSession, StripeNotConfiguredError } from '../../../lib/stripe.js';
 
 export const prerender = false;
@@ -13,7 +15,7 @@ export const prerender = false;
 const seeOther = (location) => new Response(null, { status: 303, headers: { Location: location } });
 
 export async function POST(context) {
-  const { request, locals } = context;
+  const { request, locals, cookies } = context;
 
   const form = await request.formData();
   const seriesKey = String(form.get('series') || '');
@@ -28,9 +30,10 @@ export async function POST(context) {
   const waiverAgreedAt = new Date().toISOString();
 
   const env = getEnv(locals);
+  let classes;
   let series;
   try {
-    const classes = await loadClasses(env);
+    classes = await loadClasses(env);
     series = classes.openSeries.find((s) => s.key === seriesKey);
   } catch (error) {
     console.error('classes checkout: could not read the sheet', error);
@@ -88,7 +91,30 @@ export async function POST(context) {
       metadata,
       payment_intent_data: { description, metadata },
       success_url: `${origin}/classes/thanks?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/classes?series=${series.key}&problem=canceled#register`,
+      cancel_url: `${origin}/api/classes/cancel?series=${series.key}`,
+      expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_MINUTES * 60,
+    });
+
+    let held = true;
+    try {
+      held = await spotIsHeld(env, {
+        classes,
+        seriesKeys: [series.key, ...(bundle ? [bundle.partnerKey] : [])],
+        role,
+        mine: session,
+        previousId: cookies.get(CHECKOUT_COOKIE)?.value,
+      });
+    } catch (error) {
+      // Can't see who else is checking out: let them register rather than
+      // turn everyone away. The sheet's count was still checked above.
+      console.error('classes checkout: could not check held spots', error);
+    }
+    if (!held) {
+      await releaseHold(env, session.id);
+      return back(`held-${role.toLowerCase()}`);
+    }
+    cookies.set(CHECKOUT_COOKIE, session.id, {
+      path: '/', maxAge: CHECKOUT_MINUTES * 60, httpOnly: true, secure: origin.startsWith('https:'), sameSite: 'lax',
     });
     return seeOther(session.url);
   } catch (error) {
