@@ -65,7 +65,10 @@ const nextOpen =
 const settings = classes?.settings;
 const firstWeek = series?.weeks[0];
 const bundle = series?.bundle?.available ? series.bundle : null;
-const option = bundle && params.get('option') !== 'series' ? 'bundle' : 'series';
+// The bundle is picked by default, unless a role is full in its Balboa 2 only:
+// then that role would look full for this series too.
+const bundleOnlyFull = bundle && ROLES.some((role) => bundle.spotsLeft[role] <= 0 && series.spotsLeft[role] > 0);
+const option = bundle && params.get('option') !== 'series' && !bundleOnlyFull ? 'bundle' : 'series';
 const fullRoles = series ? ROLES.filter((role) => series.spotsLeft[role] <= 0) : [];
 const defaultRole = series ? ROLES.find((role) => series.spotsLeft[role] > 0 || bundle?.spotsLeft[role] > 0) : null;
 const orderTeachers = pairOrderer();
@@ -89,6 +92,11 @@ const monthDay = (d) => shortDay(d).replace(/^\w+, /, '');
 const teachersOf = (s) => [...new Map(s.weeks.flatMap((w) => orderTeachers(w.teachers)).map((t) => [t.name, t])).values()];
 const seriesTeachers = series ? teachersOf(series) : [];
 const onList = Astro.cookies.get(LIST_COOKIE)?.value === '1';
+// One role is full and the other is open: the full role's button stays tappable,
+// and picking it swaps the payment part of the form for the waitlist.
+const waitRole = fullRoles.length === 1 && defaultRole ? fullRoles[0] : null;
+// Sent back from a waitlist or checkout attempt: open the waitlist straight away.
+const waitPicked = Boolean(waitRole) && ['waitlist-form', `full-${waitRole.toLowerCase()}`].includes(params.get('problem') ?? '');
 const roleNoun = { Lead: 'lead', Follow: 'follow' };
 const rolePlural = { Lead: 'Leads', Follow: 'Follows' };
 
@@ -266,17 +274,15 @@ try {
         {problem && <p class="message message--problem" role="alert">{problem}</p>}
         {waitlisted && <p class="message message--ok" role="status">You’re on the {series.name} waitlist as a {waitlisted}. We’ll email you if a spot opens.</p>}
 
-        {fullRoles.length > 0 && !waitlisted && (
+        {waitlisted && defaultRole && <p><a href={seriesHref(series.key)}>Register as a {roleNoun[defaultRole]} instead</a></p>}
+
+        {fullRoles.length === ROLES.length && !waitlisted && (
           <form class="waitlist" method="post" action="/api/classes/waitlist">
-            <p><strong>{fullRoles.map((role) => rolePlural[role]).join(' and ')} {fullRoles.length > 1 ? 'are' : 'is'} full for this series.</strong> Join the waitlist and we’ll email you if a spot opens{defaultRole ? `, or sign up as a ${roleNoun[defaultRole]}` : ''}.</p>
+            <p><strong>Leads and Follows are full for this series.</strong> Join the waitlist and we’ll email you if a spot opens.</p>
             <input type="hidden" name="series" value={series.key} />
-            {fullRoles.length === 1 ? (
-              <input type="hidden" name="role" value={fullRoles[0]} />
-            ) : (
-              <label class="field">Role
-                <select name="role" id="waitlist-role">{fullRoles.map((role) => <option value={role}>{role}</option>)}</select>
-              </label>
-            )}
+            <label class="field">Role
+              <select name="role" id="waitlist-role">{ROLES.map((role) => <option value={role}>{role}</option>)}</select>
+            </label>
             <label class="field">Name<input id="waitlist-name" name="name" required autocomplete="name" /></label>
             <label class="field">Email<input id="waitlist-email" name="email" type="email" required autocomplete="email" /></label>
             <button class="button button--secondary" type="submit">Join the waitlist</button>
@@ -284,25 +290,8 @@ try {
         )}
 
         {defaultRole && (
-          <form method="post" action="/api/classes/checkout" data-register-form data-low-spots={LOW_SPOTS}>
+          <form method="post" action="/api/classes/checkout" data-register-form data-low-spots={LOW_SPOTS} hidden={Boolean(waitlisted)}>
             <input type="hidden" name="series" value={series.key} />
-            {options.length > 1 && (
-              <fieldset>
-                <legend>Sign up for</legend>
-                <div class="choices choices--stacked">
-                  {options.map((o) => (
-                    <label class="choice">
-                      <input type="radio" name="option" id={'option-' + o.value} value={o.value} checked={o.value === chosen.value} data-option={JSON.stringify({ prices: o.prices, spotsLeft: o.spotsLeft })} />
-                      <span>{o.label}<em>{o.note}</em></span>
-                    </label>
-                  ))}
-                </div>
-                {bundle && regularSaving > 0 && (
-                  <p class="fine">The bundle is {money(bundle.prices.Regular)} at the Regular rate instead of {money(bundle.separate.Regular)} for the two series separately.</p>
-                )}
-              </fieldset>
-            )}
-            {options.length === 1 && <input type="hidden" name="option" value="series" />}
             <fieldset>
               <legend>I’d like to dance</legend>
               <div class="balance">
@@ -317,11 +306,11 @@ try {
                   );
                 })}
               </div>
-              <div class="choices choices--two">
+              <div class:list={['choices choices--two', { 'choices--tall': waitRole }]}>
                 {ROLES.map((role) => (
                   <label class="choice">
-                    <input type="radio" name="role" id={'role-' + role} value={role} required disabled={chosen.spotsLeft[role] === 0} data-role />
-                    <span>{role}<em data-spots>{spotsText(chosen.spotsLeft[role])}</em></span>
+                    <input type="radio" name="role" id={'role-' + role} value={role} required checked={waitPicked && role === waitRole} disabled={chosen.spotsLeft[role] === 0 && role !== waitRole} data-role data-wait-role={role === waitRole} />
+                    <span>{role}<em data-spots>{role === waitRole ? 'Full, join waitlist' : spotsText(chosen.spotsLeft[role])}</em></span>
                   </label>
                 ))}
               </div>
@@ -330,41 +319,74 @@ try {
                 <div class="role-help__body"><RolesHelp /></div>
               </details>
             </fieldset>
-            <fieldset>
-              <legend>Price</legend>
-              <div class="choices choices--two">
-                {RATES.map((rate) => (
-                  <label class="choice">
-                    <input type="radio" name="rate" id={'rate-' + rate} value={rate} checked={rate === 'Regular'} />
-                    <span>{rate}<em data-rate-price={rate}>{money(chosen.prices[rate])}</em></span>
-                  </label>
-                ))}
+            {waitRole && (
+              <div class="waitlist" data-wait hidden={!waitPicked}>
+                <p><strong>{rolePlural[waitRole]} are full.</strong> Leave your details and we’ll email you if a {roleNoun[waitRole]} spot opens. There’s nothing to pay now.</p>
+                <label class="field">Name<input form="role-waitlist" id="waitlist-name" name="name" required autocomplete="name" /></label>
+                <label class="field">Email<input form="role-waitlist" id="waitlist-email" name="email" type="email" required autocomplete="email" /></label>
+                <button form="role-waitlist" class="button" type="submit">Join the {roleNoun[waitRole]} waitlist</button>
               </div>
-            </fieldset>
-            <div class="total">
-              <span>Total</span>
-              <strong data-total-display>{money(chosen.prices.Regular)}</strong>
-            </div>
-            <FinancialHelp />
-            <label class="agree">
-              <input type="checkbox" name="waiver" value={WAIVER_VERSION} required />
-              <span>I’ve read and agree to the <a href="/waiver" target="_blank">class waiver</a>.</span>
-            </label>
-            {onList ? (
-              <p class="fine">You’re already on our email list for future classes and events.</p>
-            ) : (
-              <label class="agree">
-                <input type="checkbox" name="announcements" value="yes" />
-                <span>Email me about future classes and events. <small>Unsubscribe any time.</small></span>
-              </label>
             )}
-            <button class="button" type="submit">Continue to payment</button>
-            <p class="fine">
-              Secure checkout by Stripe. No account needed: pay with a card, Apple Pay or Google Pay.
-              {series.pricing === 'advance' && <span> Advance prices end at {clockTime(series.advanceEndsAt)} on {shortDay(series.advanceEndsAt)}.</span>}
-              {series.pricing === 'door' && <span> Registration stays open until {clockTime(series.registrationClosesAt)} on {shortDay(series.registrationClosesAt)}.</span>}
-              {!stripeConfigured(env) && <span> (Preview: Stripe isn’t connected yet.)</span>}
-            </p>
+            <div data-pay hidden={waitPicked}>
+              {options.length > 1 && (
+                <fieldset>
+                  <legend>Sign up for</legend>
+                  <div class="choices choices--stacked">
+                    {options.map((o) => (
+                      <label class="choice">
+                        <input type="radio" name="option" id={'option-' + o.value} value={o.value} checked={o.value === chosen.value} data-option={JSON.stringify({ prices: o.prices, spotsLeft: o.spotsLeft })} />
+                        <span>{o.label}<em>{o.note}</em></span>
+                      </label>
+                    ))}
+                  </div>
+                  {bundle && regularSaving > 0 && (
+                    <p class="fine">The bundle is {money(bundle.prices.Regular)} at the Regular rate instead of {money(bundle.separate.Regular)} for the two series separately.</p>
+                  )}
+                </fieldset>
+              )}
+              {options.length === 1 && <input type="hidden" name="option" value="series" />}
+              <fieldset>
+                <legend>Price</legend>
+                <div class="choices choices--two">
+                  {RATES.map((rate) => (
+                    <label class="choice">
+                      <input type="radio" name="rate" id={'rate-' + rate} value={rate} checked={rate === 'Regular'} />
+                      <span>{rate}<em data-rate-price={rate}>{money(chosen.prices[rate])}</em></span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div class="total">
+                <span>Total</span>
+                <strong data-total-display>{money(chosen.prices.Regular)}</strong>
+              </div>
+              <FinancialHelp />
+              <label class="agree">
+                <input type="checkbox" name="waiver" value={WAIVER_VERSION} required />
+                <span>I’ve read and agree to the <a href="/waiver" target="_blank">class waiver</a>.</span>
+              </label>
+              {onList ? (
+                <p class="fine">You’re already on our email list for future classes and events.</p>
+              ) : (
+                <label class="agree">
+                  <input type="checkbox" name="announcements" value="yes" />
+                  <span>Email me about future classes and events. <small>Unsubscribe any time.</small></span>
+                </label>
+              )}
+              <button class="button" type="submit">Continue to payment</button>
+              <p class="fine">
+                Secure checkout by Stripe. No account needed: pay with a card, Apple Pay or Google Pay.
+                {series.pricing === 'advance' && <span> Advance prices end at {clockTime(series.advanceEndsAt)} on {shortDay(series.advanceEndsAt)}.</span>}
+                {series.pricing === 'door' && <span> Registration stays open until {clockTime(series.registrationClosesAt)} on {shortDay(series.registrationClosesAt)}.</span>}
+                {!stripeConfigured(env) && <span> (Preview: Stripe isn’t connected yet.)</span>}
+              </p>
+            </div>
+          </form>
+        )}
+        {waitRole && !waitlisted && (
+          <form id="role-waitlist" method="post" action="/api/classes/waitlist">
+            <input type="hidden" name="series" value={series.key} />
+            <input type="hidden" name="role" value={waitRole} />
           </form>
         )}
       </div>
@@ -399,6 +421,14 @@ try {
   const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
   const update = () => {
     if (!form) return;
+
+    // Picking a full role swaps the payment part for the waitlist.
+    const wait = form.querySelector<HTMLElement>('[data-wait]');
+    const pay = form.querySelector<HTMLElement>('[data-pay]');
+    const waiting = Boolean(form.querySelector('input[data-wait-role]:checked'));
+    if (wait) wait.hidden = !waiting;
+    if (pay) pay.hidden = waiting;
+
     const optionInput = form.querySelector('input[name="option"]:checked');
     const rate = form.querySelector('input[name="rate"]:checked');
     const total = form.querySelector('[data-total-display]');
@@ -412,8 +442,10 @@ try {
         el.textContent = money(o.prices[r]);
       });
       form.querySelectorAll<HTMLInputElement>('input[data-role]').forEach((input) => {
+        if (input.hasAttribute('data-wait-role')) return;
         const left = o.spotsLeft[input.value];
         input.disabled = left === 0;
+        if (input.disabled) input.checked = false;
         const spots = input.parentElement?.querySelector('[data-spots]');
         const low = Number(form.getAttribute('data-low-spots') ?? Infinity);
         if (spots) spots.textContent = left === 0 ? 'Full' : left <= low ? `${left} left` : '';
@@ -425,6 +457,8 @@ try {
   };
   form?.addEventListener('change', update);
   form?.addEventListener('input', update);
+  // Coming back with the browser's back button keeps the earlier choice.
+  window.addEventListener('pageshow', update);
   update();
 </script>
 
@@ -710,6 +744,10 @@ try {
     border: 1px solid rgba(100, 116, 105, 0.35);
   }
 
+  .waitlist[hidden] {
+    display: none;
+  }
+
   .waitlist {
     display: grid;
     gap: 0.6rem;
@@ -813,6 +851,13 @@ try {
     border: 1px solid var(--border);
     border-radius: 0.3rem;
     cursor: pointer;
+  }
+
+  /* A full role's button says so on a second line. */
+  .choices--tall .choice span {
+    flex-direction: column;
+    gap: 0.1rem;
+    height: 100%;
   }
 
   .choices--stacked .choice span {
